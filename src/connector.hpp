@@ -917,9 +917,11 @@ public:
 
     // enable a "system tool" lv2 plugin (referenced by its URI)
     // passing null or empty string as the URI means disabling the tool
-    // NOTE toolIndex must be < 10 and != 5
+    // NOTE toolIndex must be < MAX_MOD_HOST_TOOL_INSTANCES and != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX
     bool enableTool(uint8_t toolIndex, const char* uri, bool prerun = false);
 
+    // bypass a tool plugin or enable a bypass plugin
+    // tool instance must already exist (via enableTool)
     bool bypassTool(uint8_t toolIndex, bool bypass);
 
     // connect a tool audio input port to an arbitrary jack output port
@@ -976,11 +978,12 @@ public:
     // unmap a tool parameter from MIDI CC
     void unmapToolParameterFromMIDICC(uint8_t toolIndex, const char* symbol);
 
-    // set a block parameter value
+    // set a tool parameter value
     // NOTE value must already be sanitized!
     void setToolParameter(uint8_t toolIndex, const char* symbol, float value);
 
-    // set a block property value
+    // set a tool property value
+    // NOTE value must already be sanitized!
     void setToolProperty(uint8_t toolIndex, const char* symbol, const char* value);
 
     // enable monitoring for tool output parameter
