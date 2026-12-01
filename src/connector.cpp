@@ -2843,9 +2843,10 @@ bool HostConnector::switchScene(const uint8_t scene, const bool switchEvenIfSame
                 break;
             }
 
-            blockEnabled = activateNewScene ? blockdata.scenes.lastSavedEnableValues[_current.defaultScene]
-                         : blockdata.meta.enable.hasScenes ? blockdata.scenes.enableValues[scene]
-                         : blockdata.enabled;
+            blockEnabled = blockdata.meta.enable.hasScenes
+                ? (activateNewScene ? blockdata.scenes.lastSavedEnableValues[_current.defaultScene]
+                                    : blockdata.scenes.enableValues[scene])
+                : blockdata.enabled;
 
             // bypass/disable first if relevant
             if (blockdata.enabled != blockEnabled && !blockEnabled)
@@ -2884,9 +2885,10 @@ bool HostConnector::switchScene(const uint8_t scene, const bool switchEvenIfSame
                     break;
                 }
 
-                paramValue = activateNewScene ? paramdata.scenes.lastSavedValues[_current.defaultScene]
-                           : (paramdata.meta.flags & Lv2ParameterInScene) != 0 ? paramdata.scenes.values[scene]
-                           : paramdata.value;
+                paramValue = (paramdata.meta.flags & Lv2ParameterInScene) != 0
+                    ? (activateNewScene ? paramdata.scenes.lastSavedValues[_current.defaultScene]
+                                        : paramdata.scenes.values[scene])
+                    : paramdata.value;
 
                 if (isNotEqual(paramdata.value, paramValue))
                 {
@@ -3853,7 +3855,7 @@ void HostConnector::setBlockParameter(const uint8_t row,
     if ((paramdata.meta.flags & Lv2ParameterChangesNotSavedToPreset) == 0)
         _current.dirty = true;
 
-    if ((paramdata.meta.flags & (Lv2ParameterExpensive|Lv2ParameterMayUpdateBlockedState|Lv2ParameterChangesNotSavedToPreset)) == 0)
+    if ((paramdata.meta.flags & Lv2ParameterNotAllowedInScenes) == 0)
     {
         switch (sceneMode)
         {
