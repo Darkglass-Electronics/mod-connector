@@ -56,6 +56,35 @@ enum Lv2Category {
     kLv2CategoryCount
 };
 
+enum DgCategory {
+    kDgCategoryNone = 0,
+    kDgCategoryAmp,
+    kDgCategoryCab,
+    kDgCategoryDelay,
+    kDgCategoryDistortion,
+    kDgCategoryDynamic,
+    kDgCategoryEQ,
+    kDgCategoryFilter,
+    kDgCategoryFuzz,
+    kDgCategoryLoader,
+    kDgCategoryModulation,
+    kDgCategoryOverdrive,
+    kDgCategoryPitch,
+    kDgCategoryReverb,
+    kDgCategorySynth,
+    kDgCategorySystem,
+    kDgCategoryUtility,
+    kDgCategoryCount
+};
+
+// set via dg:betterSuitedFor, plugins without it are meant for all instruments
+enum DgInstrument {
+    kDgInstrumentAll = 0,
+    kDgInstrumentBass,
+    kDgInstrumentGuitar,
+    kDgInstrumentCount
+};
+
 enum Lv2Designation {
     kLv2DesignationNone = 0,
     kLv2DesignationEnabled,
@@ -143,6 +172,8 @@ struct Lv2Plugin {
     std::string name;
     std::string abbreviation;
     Lv2Category category = kLv2CategoryNone;
+    DgCategory dgCategory = kDgCategoryNone;
+    DgInstrument dgInstrument = kDgInstrumentAll;
     std::vector<Lv2Port> ports;
     std::vector<Lv2Property> properties;
     std::vector<Lv2Preset> presets;
@@ -323,6 +354,72 @@ const char* lv2_category_name(Lv2Category category)
     case kLv2CategoryUtilityMixer:
         return "Utility, Mixer";
     case kLv2CategoryCount:
+        break;
+    }
+
+    return "";
+}
+
+[[maybe_unused]]
+static constexpr inline
+const char* dg_category_name(DgCategory category)
+{
+    switch (category)
+    {
+    case kDgCategoryNone:
+        return "None";
+    case kDgCategoryAmp:
+        return "Amplifier";
+    case kDgCategoryCab:
+        return "Cabinet";
+    case kDgCategoryDelay:
+        return "Delay";
+    case kDgCategoryDistortion:
+        return "Distortion";
+    case kDgCategoryDynamic:
+        return "Dynamic";
+    case kDgCategoryEQ:
+        return "EQ";
+    case kDgCategoryFilter:
+        return "Filter";
+    case kDgCategoryFuzz:
+        return "Fuzz";
+    case kDgCategoryLoader:
+        return "Loader";
+    case kDgCategoryModulation:
+        return "Modulation";
+    case kDgCategoryOverdrive:
+        return "Overdrive";
+    case kDgCategoryPitch:
+        return "Pitch";
+    case kDgCategoryReverb:
+        return "Reverb";
+    case kDgCategorySynth:
+        return "Synth";
+    case kDgCategorySystem:
+        return "System";
+    case kDgCategoryUtility:
+        return "Utility";
+    case kDgCategoryCount:
+        break;
+    }
+
+    return "";
+}
+
+[[maybe_unused]]
+static constexpr inline
+const char* dg_instrument_name(DgInstrument instrument)
+{
+    switch (instrument)
+    {
+    case kDgInstrumentAll:
+        return "All";
+    case kDgInstrumentBass:
+        return "Bass";
+    case kDgInstrumentGuitar:
+        return "Guitar";
+    case kDgInstrumentCount:
         break;
     }
 

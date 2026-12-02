@@ -209,6 +209,7 @@ struct Lv2NamespaceDefinitions {
     LilvNode* const darkglass_abbreviation;
     LilvNode* const darkglass_blockImageOff;
     LilvNode* const darkglass_blockImageOn;
+    LilvNode* const darkglass_betterSuitedFor;
     LilvNode* const darkglass_license_interface;
     LilvNode* const darkglass_license_uri;
     LilvNode* const dgcs_about;
@@ -282,6 +283,7 @@ struct Lv2NamespaceDefinitions {
         : darkglass_abbreviation(lilv_new_uri(world, LV2_DARKGLASS_PROPERTIES__abbreviation)),
           darkglass_blockImageOff(lilv_new_uri(world, LV2_DARKGLASS_PROPERTIES__blockImageOff)),
           darkglass_blockImageOn(lilv_new_uri(world, LV2_DARKGLASS_PROPERTIES__blockImageOn)),
+          darkglass_betterSuitedFor(lilv_new_uri(world, LV2_DARKGLASS_PROPERTIES__betterSuitedFor)),
           darkglass_license_interface(lilv_new_uri(world, DARKGLASS_LICENSE__interface)),
           darkglass_license_uri(lilv_new_uri(world, DARKGLASS_LICENSE__uri)),
           dgcs_about(lilv_new_uri(world, LV2_DARKGLASS_CUSTOM_STYLING__about)),
@@ -358,6 +360,7 @@ struct Lv2NamespaceDefinitions {
         lilv_node_free(darkglass_abbreviation);
         lilv_node_free(darkglass_blockImageOff);
         lilv_node_free(darkglass_blockImageOn);
+        lilv_node_free(darkglass_betterSuitedFor);
         lilv_node_free(darkglass_license_interface);
         lilv_node_free(darkglass_license_uri);
         lilv_node_free(dgcs_about);
@@ -686,6 +689,46 @@ struct Lv2World::Impl
                 if (nodestr == nullptr)
                     continue;
 
+                // darkglass category, e.g. "a dg:FuzzBlock"
+                if (std::strncmp(nodestr, LV2_DARKGLASS_PROPERTIES_PREFIX,
+                                 std::strlen(LV2_DARKGLASS_PROPERTIES_PREFIX)) == 0)
+                {
+                    /**/ if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__AmpBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryAmp;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__CabBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryCab;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__DelayBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryDelay;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__DistortionBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryDistortion;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__DynamicBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryDynamic;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__EQBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryEQ;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__FilterBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryFilter;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__FuzzBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryFuzz;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__LoaderBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryLoader;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__ModulationBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryModulation;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__OverdriveBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryOverdrive;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__PitchBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryPitch;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__ReverbBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryReverb;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__SynthBlock) == 0)
+                        retplugin->dgCategory = kDgCategorySynth;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__SystemBlock) == 0)
+                        retplugin->dgCategory = kDgCategorySystem;
+                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__UtilityBlock) == 0)
+                        retplugin->dgCategory = kDgCategoryUtility;
+
+                    continue;
+                }
+
                 if (const char* cat = std::strstr(nodestr, LV2_CORE_PREFIX))
                 {
                     cat += 29; // strlen(LV2_CORE_PREFIX)
@@ -770,6 +813,38 @@ struct Lv2World::Impl
                         retplugin->category = kLv2CategoryMIDI;
                 }
             }
+
+            lilv_nodes_free(nodes);
+        }
+
+        // ------------------------------------------------------------------------------------------------------------
+        // darkglass instrument, e.g. "dg:betterSuitedFor dg:bass"
+        // missing or listing both bass and guitar means the plugin is meant for all instruments
+
+        if (LilvNodes* const nodes = lilv_plugin_get_value(plugin, ns.darkglass_betterSuitedFor))
+        {
+            bool bass = false;
+            bool guitar = false;
+
+            LILV_FOREACH(nodes, it, nodes)
+            {
+                const LilvNode* const node = lilv_nodes_get(nodes, it);
+
+                if (! lilv_node_is_uri(node))
+                    continue;
+
+                const char* const instrument = lilv_node_as_uri(node);
+
+                if (std::strcmp(instrument, LV2_DARKGLASS_PROPERTIES__bass) == 0)
+                    bass = true;
+                else if (std::strcmp(instrument, LV2_DARKGLASS_PROPERTIES__guitar) == 0)
+                    guitar = true;
+            }
+
+            if (bass && ! guitar)
+                retplugin->dgInstrument = kDgInstrumentBass;
+            else if (guitar && ! bass)
+                retplugin->dgInstrument = kDgInstrumentGuitar;
 
             lilv_nodes_free(nodes);
         }
