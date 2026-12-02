@@ -2843,9 +2843,10 @@ bool HostConnector::switchScene(const uint8_t scene, const bool switchEvenIfSame
                 break;
             }
 
-            blockEnabled = activateNewScene ? blockdata.scenes.lastSavedEnableValues[_current.defaultScene]
-                         : blockdata.meta.enable.hasScenes ? blockdata.scenes.enableValues[scene]
-                         : blockdata.enabled;
+            blockEnabled = blockdata.meta.enable.hasScenes
+                ? (activateNewScene ? blockdata.scenes.lastSavedEnableValues[_current.defaultScene]
+                                    : blockdata.scenes.enableValues[scene])
+                : blockdata.enabled;
 
             // bypass/disable first if relevant
             if (blockdata.enabled != blockEnabled && !blockEnabled)
@@ -2884,9 +2885,10 @@ bool HostConnector::switchScene(const uint8_t scene, const bool switchEvenIfSame
                     break;
                 }
 
-                paramValue = activateNewScene ? paramdata.scenes.lastSavedValues[_current.defaultScene]
-                           : (paramdata.meta.flags & Lv2ParameterInScene) != 0 ? paramdata.scenes.values[scene]
-                           : paramdata.value;
+                paramValue = (paramdata.meta.flags & Lv2ParameterInScene) != 0
+                    ? (activateNewScene ? paramdata.scenes.lastSavedValues[_current.defaultScene]
+                                        : paramdata.scenes.values[scene])
+                    : paramdata.value;
 
                 if (isNotEqual(paramdata.value, paramValue))
                 {
@@ -3519,7 +3521,7 @@ bool HostConnector::replaceBlockParameterBinding(const uint8_t hwid,
     assert(paramIndex < MAX_PARAMS_PER_BLOCK);
     assert(rowB < NUM_BLOCK_CHAIN_ROWS);
     assert(blockB < NUM_BLOCKS_PER_PRESET);
-    assert(paramIndexB < NUM_BLOCKS_PER_PRESET);
+    assert(paramIndexB < MAX_PARAMS_PER_BLOCK);
 
     if (row == rowB && block == blockB && paramIndex == paramIndexB)
         return false;
@@ -3530,7 +3532,7 @@ bool HostConnector::replaceBlockParameterBinding(const uint8_t hwid,
 
     Block& blockdataB(_current.chains[rowB].blocks[blockB]);
     assert_return(!isNullBlock(blockdataB), false);
-    assert_return(paramIndex < blockdataB.parameters.size(), false);
+    assert_return(paramIndexB < blockdataB.parameters.size(), false);
 
     Parameter& paramdata(blockdata.parameters[paramIndex]);
     assert_return(!isNullURI(paramdata.symbol), false);
@@ -3576,7 +3578,7 @@ bool HostConnector::replaceBlockParameterBinding(const uint8_t hwid,
         if (kBindingActuatorParamChangesNotSaved[hwid])
         {
             setParamChangesNotSavedToPreset(blockdata, paramIndex, false);
-            setParamChangesNotSavedToPreset(blockdata, paramIndexB, true);
+            setParamChangesNotSavedToPreset(blockdataB, paramIndexB, true);
         }
        #endif
 
@@ -3980,7 +3982,7 @@ void HostConnector::setBlockParameter(const uint8_t row,
     if ((paramdata.meta.flags & Lv2ParameterChangesNotSavedToPreset) == 0)
         _current.dirty = true;
 
-    if ((paramdata.meta.flags & (Lv2ParameterExpensive|Lv2ParameterMayUpdateBlockedState|Lv2ParameterChangesNotSavedToPreset)) == 0)
+    if ((paramdata.meta.flags & Lv2ParameterNotAllowedInScenes) == 0)
     {
         switch (sceneMode)
         {
@@ -4249,7 +4251,7 @@ bool HostConnector::enableTool(const uint8_t toolIndex, const char* const uri, c
 {
     mod_log_debug("enableTool(%u, \"%s\")", toolIndex, uri);
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
 
     const uint16_t instance = MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex;
 
@@ -4270,6 +4272,17 @@ bool HostConnector::enableTool(const uint8_t toolIndex, const char* const uri, c
 
 // --------------------------------------------------------------------------------------------------------------------
 
+bool HostConnector::bypassTool(const uint8_t toolIndex, const bool bypass)
+{
+    mod_log_debug("bypassTool(%u, %s)", toolIndex, bool2str(bypass));
+    assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
+
+    return _host.bypass(MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex, bypass);
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
 void HostConnector::connectToolAudioInput(const uint8_t toolIndex,
                                           const char* const symbol,
                                           const char* const jackPort,
@@ -4277,7 +4290,7 @@ void HostConnector::connectToolAudioInput(const uint8_t toolIndex,
 {
     mod_log_debug("connectToolAudioInput(%u, \"%s\", \"%s\", %s)", toolIndex, symbol, jackPort, bool2str(safe));
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
     assert(symbol != nullptr && *symbol != '\0');
     assert(jackPort != nullptr && *jackPort != '\0');
 
@@ -4294,7 +4307,7 @@ void HostConnector::connectToolAudioOutput(const uint8_t toolIndex,
 {
     mod_log_debug("connectToolAudioOutput(%u, \"%s\", \"%s\")", toolIndex, symbol, jackPort);
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
     assert(symbol != nullptr && *symbol != '\0');
     assert(jackPort != nullptr && *jackPort != '\0');
 
@@ -4335,7 +4348,7 @@ void HostConnector::connectBlock2Tool(const uint8_t row,
     assert(row < NUM_BLOCK_CHAIN_ROWS);
     assert(block < NUM_BLOCKS_PER_PRESET);
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
     assert(toolInSymbolL != nullptr && *toolInSymbolL != '\0');
 
     const bool toolStereoIn = toolInSymbolR != nullptr && *toolInSymbolR != '\0';
@@ -4440,7 +4453,7 @@ void HostConnector::connectBlockAudioInput2Tool(const uint8_t row,
     assert(row < NUM_BLOCK_CHAIN_ROWS);
     assert(block < NUM_BLOCKS_PER_PRESET);
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
     assert(toolInSymbolL != nullptr && *toolInSymbolL != '\0');
 
     const Block& blockdata(_current.chains[row].blocks[block]);
@@ -4530,7 +4543,7 @@ void HostConnector::disconnectToolAudioPort(const uint8_t toolIndex, const char*
 {
     mod_log_debug("disconnectToolAudioInput(%u, \"%s\")", toolIndex, symbol);
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
     assert(symbol != nullptr && *symbol != '\0');
 
     _host.disconnect_all(format(MOD_HOST_EFFECT_PREFIX "%d:%s",
@@ -4560,7 +4573,7 @@ void HostConnector::mapToolParameterToMIDICC(const uint8_t toolIndex,
     mod_log_debug("mapToolParameterToMIDICC(%u, \"%s\", %u, %u, %f, %f)",
                   toolIndex, symbol, channel, cc, minimum, maximum);
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
     assert(symbol != nullptr && *symbol != '\0');
 
     _host.midi_map(MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex, symbol, channel, cc, minimum, maximum);
@@ -4572,7 +4585,7 @@ void HostConnector::unmapToolParameterFromMIDICC(uint8_t toolIndex, const char* 
 {
     mod_log_debug("unmapToolParameterFromMIDICC(%u, \"%s\")", toolIndex, symbol);
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
     assert(symbol != nullptr && *symbol != '\0');
 
     _host.midi_unmap(MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex, symbol);
@@ -4584,10 +4597,23 @@ void HostConnector::setToolParameter(const uint8_t toolIndex, const char* const 
 {
     mod_log_debug("setToolParameter(%u, \"%s\", %f)", toolIndex, symbol, value);
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
     assert(symbol != nullptr && *symbol != '\0');
 
     _host.param_set(MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex, symbol, value);
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+void HostConnector::setToolProperty(const uint8_t toolIndex, const char* const symbol, const char* const value)
+{
+    mod_log_debug("setToolProperty(%u, \"%s\", \"%s\")", toolIndex, symbol, value);
+    assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
+    assert(symbol != nullptr && *symbol != '\0');
+    assert(value != nullptr);
+
+    _host.patch_set(MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex, symbol, value);
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -4596,7 +4622,7 @@ void HostConnector::monitorToolOutputParameter(const uint8_t toolIndex, const ch
 {
     mod_log_debug("monitorToolOutputParameter(%u, \"%s\", %s)", toolIndex, symbol, bool2str(enable));
     assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
-    assert(toolIndex != 5);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
     assert(symbol != nullptr && *symbol != '\0');
 
     _host.monitor_output(MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex, symbol, enable);
