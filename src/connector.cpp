@@ -2843,9 +2843,10 @@ bool HostConnector::switchScene(const uint8_t scene, const bool switchEvenIfSame
                 break;
             }
 
-            blockEnabled = activateNewScene ? blockdata.scenes.lastSavedEnableValues[_current.defaultScene]
-                         : blockdata.meta.enable.hasScenes ? blockdata.scenes.enableValues[scene]
-                         : blockdata.enabled;
+            blockEnabled = blockdata.meta.enable.hasScenes
+                ? (activateNewScene ? blockdata.scenes.lastSavedEnableValues[_current.defaultScene]
+                                    : blockdata.scenes.enableValues[scene])
+                : blockdata.enabled;
 
             // bypass/disable first if relevant
             if (blockdata.enabled != blockEnabled && !blockEnabled)
@@ -2884,9 +2885,10 @@ bool HostConnector::switchScene(const uint8_t scene, const bool switchEvenIfSame
                     break;
                 }
 
-                paramValue = activateNewScene ? paramdata.scenes.lastSavedValues[_current.defaultScene]
-                           : (paramdata.meta.flags & Lv2ParameterInScene) != 0 ? paramdata.scenes.values[scene]
-                           : paramdata.value;
+                paramValue = (paramdata.meta.flags & Lv2ParameterInScene) != 0
+                    ? (activateNewScene ? paramdata.scenes.lastSavedValues[_current.defaultScene]
+                                        : paramdata.scenes.values[scene])
+                    : paramdata.value;
 
                 if (isNotEqual(paramdata.value, paramValue))
                 {
@@ -3853,7 +3855,7 @@ void HostConnector::setBlockParameter(const uint8_t row,
     if ((paramdata.meta.flags & Lv2ParameterChangesNotSavedToPreset) == 0)
         _current.dirty = true;
 
-    if ((paramdata.meta.flags & (Lv2ParameterExpensive|Lv2ParameterMayUpdateBlockedState|Lv2ParameterChangesNotSavedToPreset)) == 0)
+    if ((paramdata.meta.flags & Lv2ParameterNotAllowedInScenes) == 0)
     {
         switch (sceneMode)
         {
@@ -4139,6 +4141,17 @@ bool HostConnector::enableTool(const uint8_t toolIndex, const char* const uri, c
     }
 
     return _host.add(uri, instance);
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+bool HostConnector::bypassTool(const uint8_t toolIndex, const bool bypass)
+{
+    mod_log_debug("bypassTool(%u, %s)", toolIndex, bool2str(bypass));
+    assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
+
+    return _host.bypass(MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex, bypass);
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -4461,6 +4474,19 @@ void HostConnector::setToolParameter(const uint8_t toolIndex, const char* const 
     assert(symbol != nullptr && *symbol != '\0');
 
     _host.param_set(MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex, symbol, value);
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+void HostConnector::setToolProperty(const uint8_t toolIndex, const char* const symbol, const char* const value)
+{
+    mod_log_debug("setToolProperty(%u, \"%s\", \"%s\")", toolIndex, symbol, value);
+    assert(toolIndex < MAX_MOD_HOST_TOOL_INSTANCES);
+    assert(toolIndex != MOD_HOST_GLOBAL_EFFECT_ID_TOOL_INDEX);
+    assert(symbol != nullptr && *symbol != '\0');
+    assert(value != nullptr);
+
+    _host.patch_set(MAX_MOD_HOST_PLUGIN_INSTANCES + toolIndex, symbol, value);
 }
 
 // --------------------------------------------------------------------------------------------------------------------
