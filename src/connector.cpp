@@ -3825,30 +3825,35 @@ std::string HostConnector::serializeCurrentPreset() const
     // from Preset, not saved to json file
     j["filename"] = _current.filename;
 
-    // TODO more fields
-
     // instance mapping
     {
+        const HostInstanceMapper::PresetsMapping& mapping = _mapper.serialize();
+
         nlohmann::json& instanceMap = j["hostInstanceMap"] = nlohmann::json::object({});
 
-        for (uint8_t row = 0; row < NUM_BLOCK_CHAIN_ROWS; ++row)
+        for (uint8_t pr = 0; pr < NUM_PRESETS_PER_BANK; ++pr)
         {
-            nlohmann::json& instanceMapRow = instanceMap[std::to_string(row + 1)] = nlohmann::json::object({});
+            nlohmann::json& instanceMapPreset = instanceMap[std::to_string(pr + 1)] = nlohmann::json::object({});
 
-            for (uint8_t bl = 0; bl < NUM_BLOCKS_PER_PRESET; ++bl)
+            for (uint8_t row = 0; row < NUM_BLOCK_CHAIN_ROWS; ++row)
             {
-                if (isNullBlock(_current.chains[row].blocks[bl]))
-                    continue;
+                nlohmann::json& instanceMapRow = instanceMapPreset[std::to_string(row + 1)] = nlohmann::json::object({});
 
-                const HostBlockPair hbp = _mapper.get(_current.preset, row, bl);
-                assert_continue(hbp.id != kMaxHostInstances);
+                for (uint8_t block = 0; block < NUM_BLOCKS_PER_PRESET; ++block)
+                {
+                    const HostBlockPair& hbp = mapping[pr][row * NUM_BLOCKS_PER_PRESET + block];
+                    nlohmann::json& instanceMapBlock = instanceMapRow[std::to_string(block + 1)] = nlohmann::json::object({});
 
-                nlohmann::json& instanceMapBlock = instanceMapRow[std::to_string(bl + 1)] = nlohmann::json::object({
-                    { "id", hbp.id },
-                });
+                    if (hbp.id == kMaxHostInstances)
+                    {
+                        instanceMapBlock["id"] = -1;
+                        instanceMapBlock["pair"] = -1;
+                        continue;
+                    }
 
-                if (hbp.pair != kMaxHostInstances)
-                    instanceMapBlock["pair"] = hbp.pair;
+                    instanceMapBlock["id"] = static_cast<int>(hbp.id);
+                    instanceMapBlock["pair"] = hbp.pair != kMaxHostInstances ? static_cast<int>(hbp.pair) : -1;
+                }
             }
         }
     }
@@ -3858,8 +3863,11 @@ std::string HostConnector::serializeCurrentPreset() const
 
 // --------------------------------------------------------------------------------------------------------------------
 
-void HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
+bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
 {
+    if (! j.contains("hostInstanceMap"))
+        return false;
+
     jsonPresetLoad(_current, j, false);
 
     // early boot was setup elsewhere
@@ -3874,46 +3882,60 @@ void HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
     // from Preset, not saved to json file
     _current.filename = j["filename"];
 
-    // TODO more fields
-
     // instance mapping
     _mapper.reset();
 
-    if (j.contains("hostInstanceMap"))
     {
         const nlohmann::json& instanceMap = j["hostInstanceMap"];
-        HostBlockPair hbp;
+        HostInstanceMapper::PresetsMapping mapping;
+        uint32_t numLoadedPlugins = 0;
 
-        for (uint8_t row = 0; row < NUM_BLOCK_CHAIN_ROWS; ++row)
+        for (uint8_t pr = 0; pr < NUM_PRESETS_PER_BANK; ++pr)
         {
-            const std::string rowkey = std::to_string(row + 1);
-            if (! instanceMap.contains(rowkey))
-                continue;
-            const nlohmann::json& instanceMapRow = instanceMap[rowkey];
+            const std::string prkey = std::to_string(pr + 1);
+            assert_continue(instanceMap.contains(prkey));
+            const nlohmann::json& instanceMapPreset = instanceMap[prkey];
 
-            for (uint8_t bl = 0; bl < NUM_BLOCKS_PER_PRESET; ++bl)
+            for (uint8_t row = 0; row < NUM_BLOCK_CHAIN_ROWS; ++row)
             {
-                if (isNullBlock(_current.chains[row].blocks[bl]))
-                    continue;
+                const std::string rowkey = std::to_string(row + 1);
+                assert_continue(instanceMapPreset.contains(rowkey));
+                const nlohmann::json& instanceMapRow = instanceMapPreset[rowkey];
 
-                const std::string blkey = std::to_string(bl + 1);
-                assert_continue(instanceMapRow.contains(blkey));
+                for (uint8_t bl = 0; bl < NUM_BLOCKS_PER_PRESET; ++bl)
+                {
+                    const std::string blkey = std::to_string(bl + 1);
+                    assert_continue(instanceMapRow.contains(blkey));
+                    const nlohmann::json& instanceMapBlock = instanceMapRow[blkey];
+                    assert_continue(instanceMapBlock.contains("id"));
+                    assert_continue(instanceMapBlock.contains("pair"));
 
-                const nlohmann::json& instanceMapBlock = instanceMapRow[blkey];
+                    const int id = instanceMapBlock["id"].get<int>();
+                    const int pair = instanceMapBlock["pair"].get<int>();
+                    assert_continue(id == -1 || id < kMaxHostInstances);
+                    assert_continue(pair == -1 || pair < kMaxHostInstances);
 
-                hbp.id = instanceMapBlock["id"].get<uint8_t>();
-                hbp.pair = instanceMapBlock.contains("pair")
-                         ? instanceMapBlock["pair"].get<uint8_t>()
-                         : kMaxHostInstances;
+                    mapping[pr][row * NUM_BLOCKS_PER_PRESET + bl] = {
+                        id >= 0 ? static_cast<uint16_t>(id) : kMaxHostInstances,
+                        id >= 0 && pair >= 0 ? static_cast<uint16_t>(pair) : kMaxHostInstances,
+                    };
 
-                _mapper.deserialize(_current.preset, row, bl, hbp);
+                    if (_current.preset == pr && id >= 0)
+                        ++numLoadedPlugins;
+                }
             }
         }
+
+        if (_current.numLoadedPlugins != numLoadedPlugins)
+        {
+            mod_log_warn("mismatch numLoadedPlugins preset %u vs real %u", _current.numLoadedPlugins, numLoadedPlugins);
+            return false;
+        }
+
+        _mapper.deserialize(std::move(mapping));
     }
-    else
-    {
-        _current.numLoadedPlugins = 0;
-    }
+
+    return true;
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -3932,8 +3954,7 @@ bool HostConnector::deserializeToCurrentPreset(const char* const state)
         return false;
     }
 
-    deserializeToCurrentPreset(j);
-    return true;
+    return deserializeToCurrentPreset(j);
 }
 
 // --------------------------------------------------------------------------------------------------------------------

@@ -536,7 +536,7 @@ public:
     // wasm helpers
 
     [[nodiscard]] std::string serializeCurrentPreset() const;
-    void deserializeToCurrentPreset(const nlohmann::json& j);
+    bool deserializeToCurrentPreset(const nlohmann::json& j);
     bool deserializeToCurrentPreset(const char* state);
 
     // ----------------------------------------------------------------------------------------------------------------

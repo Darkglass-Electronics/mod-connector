@@ -24,8 +24,8 @@ uint16_t HostInstanceMapper::add(const uint8_t preset, const uint8_t row, const 
     assert(block < NUM_BLOCKS_PER_PRESET);
 
     const uint16_t rblock = row * NUM_BLOCKS_PER_PRESET + block;
-    assert(map.presets[preset].blocks[rblock].id == kMaxHostInstances);
-    assert(map.presets[preset].blocks[rblock].pair == kMaxHostInstances);
+    assert(map[preset][rblock].id == kMaxHostInstances);
+    assert(map[preset][rblock].pair == kMaxHostInstances);
 
     for (uint16_t id = 0; id < kMaxHostInstances; ++id)
     {
@@ -33,7 +33,7 @@ uint16_t HostInstanceMapper::add(const uint8_t preset, const uint8_t row, const 
             continue;
 
         used[id] = true;
-        map.presets[preset].blocks[rblock].id = id;
+        map[preset][rblock].id = id;
 
         return id;
     }
@@ -51,8 +51,8 @@ uint16_t HostInstanceMapper::add_pair(const uint8_t preset, const uint8_t row, c
     assert(block < NUM_BLOCKS_PER_PRESET);
 
     const uint16_t rblock = row * NUM_BLOCKS_PER_PRESET + block;
-    assert(map.presets[preset].blocks[rblock].id != kMaxHostInstances);
-    assert(map.presets[preset].blocks[rblock].pair == kMaxHostInstances);
+    assert(map[preset][rblock].id != kMaxHostInstances);
+    assert(map[preset][rblock].pair == kMaxHostInstances);
 
     for (uint16_t id2 = 0; id2 < kMaxHostInstances; ++id2)
     {
@@ -60,7 +60,7 @@ uint16_t HostInstanceMapper::add_pair(const uint8_t preset, const uint8_t row, c
             continue;
 
         used[id2] = true;
-        map.presets[preset].blocks[rblock].pair = id2;
+        map[preset][rblock].pair = id2;
 
         return id2;
     }
@@ -80,17 +80,17 @@ HostInstanceMapper::BlockPair HostInstanceMapper::remove(const uint8_t preset,
     assert(block < NUM_BLOCKS_PER_PRESET);
 
     const uint16_t rblock = row * NUM_BLOCKS_PER_PRESET + block;
-    assert(map.presets[preset].blocks[rblock].id != kMaxHostInstances);
+    assert(map[preset][rblock].id != kMaxHostInstances);
 
-    const uint16_t id = map.presets[preset].blocks[rblock].id;
-    const uint16_t id2 = map.presets[preset].blocks[rblock].pair;
+    const uint16_t id = map[preset][rblock].id;
+    const uint16_t id2 = map[preset][rblock].pair;
 
-    map.presets[preset].blocks[rblock].id = kMaxHostInstances;
+    map[preset][rblock].id = kMaxHostInstances;
     used[id] = false;
 
     if (id2 != kMaxHostInstances)
     {
-        map.presets[preset].blocks[rblock].pair = kMaxHostInstances;
+        map[preset][rblock].pair = kMaxHostInstances;
         used[id2] = false;
     }
 
@@ -106,12 +106,12 @@ uint16_t HostInstanceMapper::remove_pair(const uint8_t preset, const uint8_t row
     assert(block < NUM_BLOCKS_PER_PRESET);
 
     const uint16_t rblock = row * NUM_BLOCKS_PER_PRESET + block;
-    assert(map.presets[preset].blocks[rblock].id != kMaxHostInstances);
-    assert(map.presets[preset].blocks[rblock].pair != kMaxHostInstances);
+    assert(map[preset][rblock].id != kMaxHostInstances);
+    assert(map[preset][rblock].pair != kMaxHostInstances);
 
-    const uint16_t id2 = map.presets[preset].blocks[rblock].pair;
+    const uint16_t id2 = map[preset][rblock].pair;
 
-    map.presets[preset].blocks[rblock].pair = kMaxHostInstances;
+    map[preset][rblock].pair = kMaxHostInstances;
     used[id2] = false;
 
     return id2;
@@ -128,7 +128,7 @@ HostInstanceMapper::BlockPair HostInstanceMapper::get(const uint8_t preset,
     assert(block < NUM_BLOCKS_PER_PRESET);
 
     const uint16_t rblock = row * NUM_BLOCKS_PER_PRESET + block;
-    return map.presets[preset].blocks[rblock];
+    return map[preset][rblock];
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -140,13 +140,13 @@ HostInstanceMapper::BlockAndRow HostInstanceMapper::get_block_with_id(const uint
 
     for (uint8_t b = 0; b < NUM_BLOCKS_PER_PRESET * NUM_BLOCK_CHAIN_ROWS; ++b)
     {
-        if (map.presets[preset].blocks[b].id == id)
+        if (map[preset][b].id == id)
             return {
                 static_cast<uint8_t>(b % NUM_BLOCKS_PER_PRESET),
                 static_cast<uint8_t>(b / NUM_BLOCKS_PER_PRESET)
             };
 
-        if (map.presets[preset].blocks[b].pair == id)
+        if (map[preset][b].pair == id)
             break;
     }
 
@@ -155,32 +155,11 @@ HostInstanceMapper::BlockAndRow HostInstanceMapper::get_block_with_id(const uint
 
 // --------------------------------------------------------------------------------------------------------------------
 
-void HostInstanceMapper::deserialize(const uint8_t preset,
-                                     const uint8_t row,
-                                     const uint8_t block,
-                                     const BlockPair& hbp) noexcept
-{
-    assert(preset < NUM_PRESETS_PER_BANK);
-    assert(row < NUM_BLOCK_CHAIN_ROWS);
-    assert(block < NUM_BLOCKS_PER_PRESET);
-    assert(hbp.id != kMaxHostInstances);
-    assert(! used[hbp.id]);
-    assert(hbp.pair == kMaxHostInstances || ! used[hbp.pair]);
-
-    const uint16_t rblock = row * NUM_BLOCKS_PER_PRESET + block;
-    assert(map.presets[preset].blocks[rblock].id == kMaxHostInstances);
-    assert(map.presets[preset].blocks[rblock].pair == kMaxHostInstances);
-
-    map.presets[preset].blocks[rblock] = hbp;
-}
-
-// --------------------------------------------------------------------------------------------------------------------
-
 void HostInstanceMapper::reset() noexcept
 {
-    for (auto& preset : map.presets)
-        for (auto &block : preset.blocks)
-            block.id = block.pair = kMaxHostInstances;
+    for (PresetBlocksMapping& preset : map)
+        for (BlockPair &hbp : preset)
+            hbp.id = hbp.pair = kMaxHostInstances;
 
     used.fill(false);
 }
@@ -199,17 +178,17 @@ void HostInstanceMapper::reorder(const uint8_t preset,
     assert(orig != dest);
 
     const uint16_t offset = row * NUM_BLOCKS_PER_PRESET;
-    auto& mpreset = map.presets[preset];
+    PresetBlocksMapping& mpreset = map[preset];
 
     if (orig > dest)
     {
         for (int i = orig; i > dest; --i)
-            std::swap(mpreset.blocks[offset + i], mpreset.blocks[offset + i - 1]);
+            std::swap(mpreset[offset + i], mpreset[offset + i - 1]);
     }
     else
     {
         for (int i = orig; i < dest; ++i)
-            std::swap(mpreset.blocks[offset + i], mpreset.blocks[offset + i + 1]);
+            std::swap(mpreset[offset + i], mpreset[offset + i + 1]);
     }
 }
 
@@ -221,7 +200,7 @@ void HostInstanceMapper::swapPresets(const uint8_t presetA, const uint8_t preset
     assert(presetB < NUM_PRESETS_PER_BANK);
     assert(presetA != presetB);
 
-    std::swap(map.presets[presetA], map.presets[presetB]);
+    std::swap(map[presetA], map[presetB]);
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -241,7 +220,28 @@ void HostInstanceMapper::swapBlocks(const uint8_t preset,
 
     const uint16_t rblockA = rowA * NUM_BLOCKS_PER_PRESET + blockA;
     const uint16_t rblockB = rowB * NUM_BLOCKS_PER_PRESET + blockB;
-    std::swap(map.presets[preset].blocks[rblockA], map.presets[preset].blocks[rblockB]);
+    std::swap(map[preset][rblockA], map[preset][rblockB]);
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+void HostInstanceMapper::deserialize(PresetsMapping&& mapping) noexcept
+{
+    map = mapping;
+
+    for (PresetBlocksMapping& preset : map)
+    {
+        for (BlockPair &hbp : preset)
+        {
+            if (hbp.id != kMaxHostInstances)
+            {
+                used[hbp.id] = true;
+
+                if (hbp.pair != kMaxHostInstances)
+                    used[hbp.pair] = true;
+            }
+        }
+    }
 }
 
 // --------------------------------------------------------------------------------------------------------------------

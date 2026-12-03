@@ -30,6 +30,9 @@ struct HostInstanceMapper {
         uint16_t pair;
     };
 
+    using PresetBlocksMapping = std::array<BlockPair, NUM_BLOCKS_PER_PRESET * NUM_BLOCK_CHAIN_ROWS>;
+    using PresetsMapping = std::array<PresetBlocksMapping, NUM_PRESETS_PER_BANK>;
+
     HostInstanceMapper() noexcept;
     uint16_t add(uint8_t preset, uint8_t row, uint8_t block) noexcept;
     uint16_t add_pair(uint8_t preset, uint8_t row, uint8_t block) noexcept;
@@ -37,20 +40,20 @@ struct HostInstanceMapper {
     uint16_t remove_pair(uint8_t preset, uint8_t row, uint8_t block) noexcept;
     [[nodiscard]] BlockPair get(uint8_t preset, uint8_t row, uint8_t block) const noexcept;
     [[nodiscard]] BlockAndRow get_block_with_id(uint8_t preset, uint16_t id) const noexcept;
-    void deserialize(uint8_t preset, uint8_t row, uint8_t block, const BlockPair& hbp) noexcept;
     void reset() noexcept;
     void reorder(uint8_t preset, uint8_t row, uint8_t orig, uint8_t dest) noexcept;
     void swapPresets(uint8_t presetA, uint8_t presetB) noexcept;
     void swapBlocks(uint8_t preset, uint8_t rowA, uint8_t blockA, uint8_t rowB, uint8_t blockB) noexcept;
 
-private:
-    struct {
-        struct PresetBlocks {
-            std::array<BlockPair, NUM_BLOCKS_PER_PRESET * NUM_BLOCK_CHAIN_ROWS> blocks;
-        };
-        std::array<PresetBlocks, NUM_PRESETS_PER_BANK> presets;
-    } map;
+    [[nodiscard]] const PresetsMapping& serialize() const noexcept
+    {
+        return map;
+    }
 
+    void deserialize(PresetsMapping&& mapping) noexcept;
+
+private:
+    PresetsMapping map;
     std::array<bool, kMaxHostInstances> used;
 };
 
