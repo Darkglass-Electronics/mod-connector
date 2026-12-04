@@ -506,12 +506,11 @@ public:
     // send out an arbitrary MIDI message
     bool midiOut(uint8_t size, const uint8_t* data);
 
-    // poll for host updates (e.g. MIDI-mapped parameter changes, tempo changes)
+    // poll for host updates (e.g. MIDI-mapped parameter changes, tempo changes) through the callback
     // NOTE make sure to call `requestHostUpdates()` after handling all updates
     void pollHostUpdates();
 
     // request more host updates
-    // NOTE make sure to call `setCallback` beforehand
     void requestHostUpdates();
 
     // wait for at least 1 audio cycle to pass
