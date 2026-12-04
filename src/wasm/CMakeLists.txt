@@ -48,7 +48,6 @@ target_link_options(mod-connector-wasm
         # -Wl,--no-whole-archive
         --no-entry
         -fexceptions
-        -lwebsocket.js
         -Wl,--gc-sections
         -sAGGRESSIVE_VARIABLE_ELIMINATION=1
         -sALLOW_MEMORY_GROWTH

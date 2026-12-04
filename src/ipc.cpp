@@ -170,7 +170,7 @@ static void wsaCleanup()
 
 // --------------------------------------------------------------------------------------------------------------------
 
-static int getLastError()
+static int getLastErrorNumber()
 {
    #ifdef _WIN32
     return WSAGetLastError();
@@ -272,7 +272,7 @@ struct IPC::Impl
         {
             // TCP server will return 0 when client is disconnected
             if (server)
-                last_error = format("readMessage first byte disconnected, error: %d", getLastError());
+                last_error = format("readMessage first byte disconnected, error: %d", getLastErrorNumber());
             else
                 last_error.clear();
             return nullptr;
@@ -284,7 +284,7 @@ struct IPC::Impl
             if (server && (errno == EAGAIN || errno == EWOULDBLOCK))
                 last_error.clear();
             else
-                last_error = format("readMessage first byte error, return: %d, error: %d", r, getLastError());
+                last_error = format("readMessage first byte error, return: %d, error: %d", r, getLastErrorNumber());
             return nullptr;
         }
 
@@ -319,13 +319,13 @@ struct IPC::Impl
             /* Error */
             else if (r < 0)
             {
-                last_error = format("readMessageByte %u read error, return: %d, error: %d", read, r, getLastError());
+                last_error = format("readMessageByte %u read error, return: %d, error: %d", read, r, getLastErrorNumber());
                 break;
             }
             /* Client disconnected */
             else
             {
-                last_error = format("readMessageByte %u disconnected, error: %d", read, getLastError());
+                last_error = format("readMessageByte %u disconnected, error: %d", read, getLastErrorNumber());
                 break;
             }
         }
@@ -432,13 +432,13 @@ struct IPC::Impl
                 /* Error */
                 else if (r < 0)
                 {
-                    last_error = format("writeMessage %u reply read error, return: %d, error: %d", written, r, getLastError());
+                    last_error = format("writeMessage %u reply read error, return: %d, error: %d", written, r, getLastErrorNumber());
                     break;
                 }
                 /* Client disconnected */
                 else
                 {
-                    last_error = format("writeMessage %u reply disconnected, error: %d", written, getLastError());
+                    last_error = format("writeMessage %u reply disconnected, error: %d", written, getLastErrorNumber());
                     break;
                 }
             }
