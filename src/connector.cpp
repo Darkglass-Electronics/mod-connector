@@ -3894,21 +3894,6 @@ bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
     // from Preset, not saved to json file
     _current.filename = j["filename"];
 
-    // jack ports
-    {
-        const nlohmann::json& jackPorts = j["jackPorts"];
-
-        const std::array<std::string, 2> capture = {
-            jackPorts["capture1"].get<std::string>(),
-            jackPorts["capture2"].get<std::string>(),
-        };
-        const std::array<std::string, 2> playback = {
-            jackPorts["playback1"].get<std::string>(),
-            jackPorts["playback2"].get<std::string>(),
-        };
-        setJackPorts(capture, playback);
-    }
-
     // instance mapping
     _mapper.reset();
 
@@ -3960,6 +3945,23 @@ bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
         }
 
         _mapper.deserialize(std::move(mapping));
+    }
+
+    // jack ports
+    {
+        const nlohmann::json& jackPorts = j["jackPorts"];
+
+        const std::array<std::string, 2> capture = {
+            jackPorts["capture1"].get<std::string>(),
+            jackPorts["capture2"].get<std::string>(),
+        };
+        const std::array<std::string, 2> playback = {
+            jackPorts["playback1"].get<std::string>(),
+            jackPorts["playback2"].get<std::string>(),
+        };
+
+        const Host::NonBlockingScopeWithAudioFades hnbs(_host);
+        setJackPorts(capture, playback);
     }
 
     return true;
