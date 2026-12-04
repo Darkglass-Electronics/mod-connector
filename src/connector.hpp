@@ -598,7 +598,7 @@ public:
     // ----------------------------------------------------------------------------------------------------------------
     // bank handling
 
-    // load bank from a set of preset files and activate the first
+    // load bank from a set of preset files
     void loadBankFromPresetFiles(const std::array<std::string, NUM_PRESETS_PER_BANK>& filenames,
                                  uint8_t initialPresetToLoad = 0,
                                  bool discardMetadata = false);

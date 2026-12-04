@@ -3825,6 +3825,18 @@ std::string HostConnector::serializeCurrentPreset() const
     // from Preset, not saved to json file
     j["filename"] = _current.filename;
 
+    // jack ports
+    {
+        const ChainRow& chaindata(_current.chains[0]);
+
+        j["jackPorts"] = {
+            { "capture1", chaindata.capture[0] },
+            { "capture2", chaindata.capture[1] },
+            { "playback1", chaindata.playback[0] },
+            { "playback2", chaindata.playback[1] },
+        };
+    }
+
     // instance mapping
     {
         const HostInstanceMapper::PresetsMapping& mapping = _mapper.serialize();
@@ -3865,8 +3877,8 @@ std::string HostConnector::serializeCurrentPreset() const
 
 bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
 {
-    if (! j.contains("hostInstanceMap"))
-        return false;
+    assert_return(j.contains("jackPorts"), false);
+    assert_return(j.contains("hostInstanceMap"), false);
 
     jsonPresetLoad(_current, j, false);
 
@@ -3881,6 +3893,21 @@ bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
 
     // from Preset, not saved to json file
     _current.filename = j["filename"];
+
+    // jack ports
+    {
+        const nlohmann::json& jackPorts = j["jackPorts"];
+
+        const std::array<std::string, 2> capture = {
+            jackPorts["capture1"].get<std::string>(),
+            jackPorts["capture2"].get<std::string>(),
+        };
+        const std::array<std::string, 2> playback = {
+            jackPorts["playback1"].get<std::string>(),
+            jackPorts["playback2"].get<std::string>(),
+        };
+        setJackPorts(capture, playback);
+    }
 
     // instance mapping
     _mapper.reset();
@@ -5344,16 +5371,12 @@ void HostConnector::hostSetupSideIO(const uint8_t preset,
             if ((port.flags & flagsToCheck) != flagsWanted)
                 continue;
 
-            nextChainRow.playback[0] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
-                                                          hbp.id,
-                                                          port.symbol.c_str());
+            nextChainRow.playback[0] = format(MOD_HOST_EFFECT_PREFIX "%d:%s", hbp.id, port.symbol.c_str());
             nextChainRow.playbackId[0] = hbp.id;
 
             if (hbp.pair != kMaxHostInstances)
             {
-                nextChainRow.playback[1] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
-                                                              hbp.pair,
-                                                              port.symbol.c_str());
+                nextChainRow.playback[1] = format(MOD_HOST_EFFECT_PREFIX "%d:%s", hbp.pair, port.symbol.c_str());
                 nextChainRow.playbackId[1] = hbp.pair;
             }
             else
@@ -5374,16 +5397,12 @@ void HostConnector::hostSetupSideIO(const uint8_t preset,
             if ((port.flags & flags) != flags)
                 continue;
 
-            nextChainRow.capture[0] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
-                                                         hbp.id,
-                                                         port.symbol.c_str());
+            nextChainRow.capture[0] = format(MOD_HOST_EFFECT_PREFIX "%d:%s", hbp.id, port.symbol.c_str());
             nextChainRow.captureId[0] = hbp.id;
 
             if (hbp.pair != kMaxHostInstances)
             {
-                nextChainRow.capture[1] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
-                                                             hbp.pair,
-                                                             port.symbol.c_str());
+                nextChainRow.capture[1] = format(MOD_HOST_EFFECT_PREFIX "%d:%s", hbp.pair, port.symbol.c_str());
                 nextChainRow.captureId[1] = hbp.pair;
             }
             else
