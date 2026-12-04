@@ -765,7 +765,7 @@ public:
     }
 
     // ----------------------------------------------------------------------------------------------------------------
-    // bindings NOTICE WORK-IN-PROGRESS
+    // bindings
 
     // add a block binding (for enable/disable control)
     bool addBlockBinding(uint8_t hwid, uint8_t row, uint8_t block);
@@ -920,7 +920,7 @@ public:
     bool transport(bool rolling, double beatsPerBar, double beatsPerMinute);
 
     // ----------------------------------------------------------------------------------------------------------------
-    // tool handling NOTICE WORK-IN-PROGRESS
+    // tool handling
 
     // enable a "system tool" lv2 plugin (referenced by its URI)
     // passing null or empty string as the URI means disabling the tool
@@ -999,8 +999,6 @@ public:
     // ----------------------------------------------------------------------------------------------------------------
     // properties
 
-    // WIP details below this point
-
     // set a block property, based on property index
     void setBlockProperty(uint8_t row, uint8_t block, uint8_t propIndex, const char* value);
 
@@ -1017,8 +1015,6 @@ public:
 
     // ----------------------------------------------------------------------------------------------------------------
     // advanced plugin bundle management
-
-    // WIP details below this point
 
    #ifdef MOD_CONNECTOR_SERIALIZED_LV2_DATA
     // add a plugin to the lv2 world based on serialized data
