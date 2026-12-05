@@ -54,11 +54,10 @@ target_link_options(mod-connector-wasm
         -sALLOW_TABLE_GROWTH
         # -sASSERTIONS
         -sASYNCIFY
-        # -sASYNCIFY_IMPORTS=do_sleep
         -sENVIRONMENT=web
         -sEXPORT_NAME="connector"
         -sEXPORTED_FUNCTIONS=['_malloc','_free']
-        -sEXPORTED_RUNTIME_METHODS=['HEAPU8','HEAPU32','Asyncify','addFunction','ccall','cwrap','lengthBytesUTF8','stringToUTF8','UTF8ToString']
+        -sEXPORTED_RUNTIME_METHODS=['HEAPU8','HEAPU32','Asyncify','addFunction','cwrap','lengthBytesUTF8','stringToUTF8','UTF8ToString']
         -sINITIAL_MEMORY=32Mb
         -sLLD_REPORT_UNDEFINED
         -sMAIN_MODULE=2

@@ -418,10 +418,10 @@ bool updatePresetNameInFile(uint8_t preset, const char* name)
 }
 
 __attribute__((used))
-bool loadCurrentPresetFromFile(uint8_t preset, bool replaceDefault)
+bool loadCurrentPresetFromFile(uint8_t preset, bool replaceDefault, bool replaceMetadata)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK, false);
-    return conn->loadCurrentPresetFromFile(kBankFilenames[preset].c_str(), replaceDefault);
+    return conn->loadCurrentPresetFromFile(kBankFilenames[preset].c_str(), replaceDefault, replaceMetadata);
 }
 
 __attribute__((used))
