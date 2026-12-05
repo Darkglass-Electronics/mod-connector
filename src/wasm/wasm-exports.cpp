@@ -425,10 +425,10 @@ bool loadCurrentPresetFromFile(uint8_t preset, bool replaceDefault, bool replace
 }
 
 __attribute__((used))
-bool preloadPresetFromFile(uint8_t preset)
+bool preloadPresetFromFile(uint8_t preset, bool discardMetadata)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK, false);
-    return conn->preloadPresetFromFile(preset, kBankFilenames[preset].c_str());
+    return conn->preloadPresetFromFile(preset, kBankFilenames[preset].c_str(), discardMetadata);
 }
 
 __attribute__((used))
