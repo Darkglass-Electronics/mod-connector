@@ -3818,9 +3818,9 @@ std::string HostConnector::serializeCurrentPreset() const
 
     // from Current
     j["defaultScene"] = _current.defaultScene;
-    j["preset"] = _current.preset;
-    j["numLoadedPlugins"] = _current.numLoadedPlugins;
     j["dirty"] = _current.dirty;
+    j["numLoadedPlugins"] = _current.numLoadedPlugins;
+    j["preset"] = _current.preset;
 
     // from Preset, not saved to json file
     j["filename"] = _current.filename;
