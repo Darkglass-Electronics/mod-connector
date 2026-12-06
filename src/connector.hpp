@@ -600,10 +600,11 @@ public:
     // load bank from a set of preset files
     void loadBankFromPresetFiles(const std::array<std::string, NUM_PRESETS_PER_BANK>& filenames,
                                  uint8_t initialPresetToLoad = 0,
-                                 bool discardMetadata = false);
+                                 bool discardMetadata = false,
+                                 bool loadNow = true);
 
     // ----------------------------------------------------------------------------------------------------------------
-    // preset handling
+    // preset handling (related to current bank)
 
     // get the name of an arbitrary preset file
     static std::string getPresetNameFromFile(const char* filename);
@@ -1097,6 +1098,7 @@ private:
 
     // add (active==true) or preload block defined by blockdata to instance_number
     bool hostLoadInstance(const Block& blockdata, uint16_t instance_number, bool active);
+
     // called inside hostLoadInstance
     void hostSetupInstance(const Block& blockdata, uint16_t instance_number);
 

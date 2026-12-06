@@ -908,10 +908,12 @@ bool HostConnector::setJackPorts(const std::array<std::string, 2>& capture, cons
 
 void HostConnector::loadBankFromPresetFiles(const std::array<std::string, NUM_PRESETS_PER_BANK>& filenames,
                                             const uint8_t initialPresetToLoad,
-                                            const bool discardMetadata)
+                                            const bool discardMetadata,
+                                            const bool loadNow)
 {
     assert(initialPresetToLoad < NUM_PRESETS_PER_BANK);
-    mod_log_debug("loadBankFromPresetFiles(..., %u, %s)", initialPresetToLoad, bool2str(discardMetadata));
+    mod_log_debug("loadBankFromPresetFiles(..., %u, %s. %s)",
+                  initialPresetToLoad, bool2str(discardMetadata), bool2str(loadNow));
 
     for (uint8_t pr = 0; pr < NUM_PRESETS_PER_BANK; ++pr)
     {
@@ -931,8 +933,11 @@ void HostConnector::loadBankFromPresetFiles(const std::array<std::string, NUM_PR
     _current.preset = initialPresetToLoad;
     _current.defaultScene = _current.scene;
 
-    const Host::NonBlockingScope hnbs(_host);
-    hostClearAndLoadCurrentBank();
+    if (loadNow)
+    {
+        const Host::NonBlockingScope hnbs(_host);
+        hostClearAndLoadCurrentBank();
+    }
 }
 
 // --------------------------------------------------------------------------------------------------------------------

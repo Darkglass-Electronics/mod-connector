@@ -389,14 +389,20 @@ void setDirty(bool dirty = true)
 __attribute__((used))
 void loadBankFromPresetFiles(uint8_t initialPresetToLoad = 0, bool discardMetadata = false)
 {
-    conn->loadBankFromPresetFiles(kBankFilenames, initialPresetToLoad, discardMetadata);
+    conn->loadBankFromPresetFiles(kBankFilenames, initialPresetToLoad, discardMetadata, false);
+}
+
+__attribute__((used))
+void loadBankFromPresetFilesFull(uint8_t initialPresetToLoad = 0, bool discardMetadata = false)
+{
+    conn->loadBankFromPresetFiles(kBankFilenames, initialPresetToLoad, discardMetadata, true);
 }
 
 // --------------------------------------------------------------------------------------------------------------------
 // preset handling
 
 __attribute__((used))
-const char* getPresetNameFromFile(uint8_t preset)
+const char* getPresetName(uint8_t preset)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK, nullptr);
     ret = HostConnector::getPresetNameFromFile(kBankFilenames[preset].c_str());
@@ -453,7 +459,11 @@ void swapPresets(uint8_t presetA, uint8_t presetB, bool swapFiles = true)
 __attribute__((used))
 bool saveCurrentPreset()
 {
-    return conn->saveCurrentPreset();
+    const std::string filename = conn->current.filename;
+    const uint8_t preset = conn->current.preset;
+    const bool ok = conn->saveCurrentPresetToFile(kBankFilenames[preset].c_str());
+    conn->setPresetFilename(preset, filename.c_str());
+    return ok;
 }
 
 __attribute__((used))
@@ -985,7 +995,7 @@ const char* getBlockQuickPotSymbol(uint8_t row, uint8_t block)
 }
 
 __attribute__((used))
-void setPresetFileData(uint8_t preset, const char* data)
+void setNextPresetFileData(uint8_t preset, const char* data)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK,);
 
