@@ -888,7 +888,6 @@ struct Lv2World::Impl
 
         // ------------------------------------------------------------------------------------------------------------
         // darkglass instrument, e.g. "dg:betterSuitedFor dg:bass"
-        // missing or listing both bass and guitar means the plugin is meant for all instruments
 
         if (LilvNodes* const nodes = lilv_plugin_get_value(plugin, ns.darkglass_betterSuitedFor))
         {
