@@ -56,6 +56,35 @@ enum Lv2Category {
     kLv2CategoryCount
 };
 
+enum DarkglassCategory {
+    kDarkglassCategoryNone = 0,
+    kDarkglassCategoryAmp,
+    kDarkglassCategoryCab,
+    kDarkglassCategoryDelay,
+    kDarkglassCategoryDistortion,
+    kDarkglassCategoryDynamic,
+    kDarkglassCategoryEQ,
+    kDarkglassCategoryFilter,
+    kDarkglassCategoryFuzz,
+    kDarkglassCategoryLoader,
+    kDarkglassCategoryModulation,
+    kDarkglassCategoryOverdrive,
+    kDarkglassCategoryPitch,
+    kDarkglassCategoryReverb,
+    kDarkglassCategorySynth,
+    kDarkglassCategorySystem,
+    kDarkglassCategoryUtility,
+    kDarkglassCategoryCount
+};
+
+// set via dg:betterSuitedFor, plugins without it are meant for all instruments
+enum Instrument {
+    kInstrumentAll = 0,
+    kInstrumentBass,
+    kInstrumentGuitar,
+    kInstrumentCount
+};
+
 enum Lv2Designation {
     kLv2DesignationNone = 0,
     kLv2DesignationEnabled,
@@ -143,6 +172,8 @@ struct Lv2Plugin {
     std::string name;
     std::string abbreviation;
     Lv2Category category = kLv2CategoryNone;
+    DarkglassCategory dgCategory = kDarkglassCategoryNone;
+    Instrument betterSuitedFor = kInstrumentAll;
     std::vector<Lv2Port> ports;
     std::vector<Lv2Property> properties;
     std::vector<Lv2Preset> presets;
@@ -323,6 +354,72 @@ const char* lv2_category_name(Lv2Category category)
     case kLv2CategoryUtilityMixer:
         return "Utility, Mixer";
     case kLv2CategoryCount:
+        break;
+    }
+
+    return "";
+}
+
+[[maybe_unused]]
+static constexpr inline
+const char* darkglass_category_name(DarkglassCategory category)
+{
+    switch (category)
+    {
+    case kDarkglassCategoryNone:
+        return "None";
+    case kDarkglassCategoryAmp:
+        return "Amplifier";
+    case kDarkglassCategoryCab:
+        return "Cabinet";
+    case kDarkglassCategoryDelay:
+        return "Delay";
+    case kDarkglassCategoryDistortion:
+        return "Distortion";
+    case kDarkglassCategoryDynamic:
+        return "Dynamic";
+    case kDarkglassCategoryEQ:
+        return "EQ";
+    case kDarkglassCategoryFilter:
+        return "Filter";
+    case kDarkglassCategoryFuzz:
+        return "Fuzz";
+    case kDarkglassCategoryLoader:
+        return "Loader";
+    case kDarkglassCategoryModulation:
+        return "Modulation";
+    case kDarkglassCategoryOverdrive:
+        return "Overdrive";
+    case kDarkglassCategoryPitch:
+        return "Pitch";
+    case kDarkglassCategoryReverb:
+        return "Reverb";
+    case kDarkglassCategorySynth:
+        return "Synth";
+    case kDarkglassCategorySystem:
+        return "System";
+    case kDarkglassCategoryUtility:
+        return "Utility";
+    case kDarkglassCategoryCount:
+        break;
+    }
+
+    return "";
+}
+
+[[maybe_unused]]
+static constexpr inline
+const char* instrument_name(Instrument instrument)
+{
+    switch (instrument)
+    {
+    case kInstrumentAll:
+        return "All";
+    case kInstrumentBass:
+        return "Bass";
+    case kInstrumentGuitar:
+        return "Guitar";
+    case kInstrumentCount:
         break;
     }
 
