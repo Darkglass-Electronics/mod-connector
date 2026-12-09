@@ -56,33 +56,33 @@ enum Lv2Category {
     kLv2CategoryCount
 };
 
-enum DgCategory {
-    kDgCategoryNone = 0,
-    kDgCategoryAmp,
-    kDgCategoryCab,
-    kDgCategoryDelay,
-    kDgCategoryDistortion,
-    kDgCategoryDynamic,
-    kDgCategoryEQ,
-    kDgCategoryFilter,
-    kDgCategoryFuzz,
-    kDgCategoryLoader,
-    kDgCategoryModulation,
-    kDgCategoryOverdrive,
-    kDgCategoryPitch,
-    kDgCategoryReverb,
-    kDgCategorySynth,
-    kDgCategorySystem,
-    kDgCategoryUtility,
-    kDgCategoryCount
+enum DarkglassCategory {
+    kDarkglassCategoryNone = 0,
+    kDarkglassCategoryAmp,
+    kDarkglassCategoryCab,
+    kDarkglassCategoryDelay,
+    kDarkglassCategoryDistortion,
+    kDarkglassCategoryDynamic,
+    kDarkglassCategoryEQ,
+    kDarkglassCategoryFilter,
+    kDarkglassCategoryFuzz,
+    kDarkglassCategoryLoader,
+    kDarkglassCategoryModulation,
+    kDarkglassCategoryOverdrive,
+    kDarkglassCategoryPitch,
+    kDarkglassCategoryReverb,
+    kDarkglassCategorySynth,
+    kDarkglassCategorySystem,
+    kDarkglassCategoryUtility,
+    kDarkglassCategoryCount
 };
 
 // set via dg:betterSuitedFor, plugins without it are meant for all instruments
-enum DgInstrument {
-    kDgInstrumentAll = 0,
-    kDgInstrumentBass,
-    kDgInstrumentGuitar,
-    kDgInstrumentCount
+enum Instrument {
+    kInstrumentAll = 0,
+    kInstrumentBass,
+    kInstrumentGuitar,
+    kInstrumentCount
 };
 
 enum Lv2Designation {
@@ -172,8 +172,8 @@ struct Lv2Plugin {
     std::string name;
     std::string abbreviation;
     Lv2Category category = kLv2CategoryNone;
-    DgCategory dgCategory = kDgCategoryNone;
-    DgInstrument dgInstrument = kDgInstrumentAll;
+    DarkglassCategory dgCategory = kDarkglassCategoryNone;
+    Instrument betterSuitedFor = kInstrumentAll;
     std::vector<Lv2Port> ports;
     std::vector<Lv2Property> properties;
     std::vector<Lv2Preset> presets;
@@ -362,45 +362,45 @@ const char* lv2_category_name(Lv2Category category)
 
 [[maybe_unused]]
 static constexpr inline
-const char* dg_category_name(DgCategory category)
+const char* darkglass_category_name(DarkglassCategory category)
 {
     switch (category)
     {
-    case kDgCategoryNone:
+    case kDarkglassCategoryNone:
         return "None";
-    case kDgCategoryAmp:
+    case kDarkglassCategoryAmp:
         return "Amplifier";
-    case kDgCategoryCab:
+    case kDarkglassCategoryCab:
         return "Cabinet";
-    case kDgCategoryDelay:
+    case kDarkglassCategoryDelay:
         return "Delay";
-    case kDgCategoryDistortion:
+    case kDarkglassCategoryDistortion:
         return "Distortion";
-    case kDgCategoryDynamic:
+    case kDarkglassCategoryDynamic:
         return "Dynamic";
-    case kDgCategoryEQ:
+    case kDarkglassCategoryEQ:
         return "EQ";
-    case kDgCategoryFilter:
+    case kDarkglassCategoryFilter:
         return "Filter";
-    case kDgCategoryFuzz:
+    case kDarkglassCategoryFuzz:
         return "Fuzz";
-    case kDgCategoryLoader:
+    case kDarkglassCategoryLoader:
         return "Loader";
-    case kDgCategoryModulation:
+    case kDarkglassCategoryModulation:
         return "Modulation";
-    case kDgCategoryOverdrive:
+    case kDarkglassCategoryOverdrive:
         return "Overdrive";
-    case kDgCategoryPitch:
+    case kDarkglassCategoryPitch:
         return "Pitch";
-    case kDgCategoryReverb:
+    case kDarkglassCategoryReverb:
         return "Reverb";
-    case kDgCategorySynth:
+    case kDarkglassCategorySynth:
         return "Synth";
-    case kDgCategorySystem:
+    case kDarkglassCategorySystem:
         return "System";
-    case kDgCategoryUtility:
+    case kDarkglassCategoryUtility:
         return "Utility";
-    case kDgCategoryCount:
+    case kDarkglassCategoryCount:
         break;
     }
 
@@ -409,17 +409,17 @@ const char* dg_category_name(DgCategory category)
 
 [[maybe_unused]]
 static constexpr inline
-const char* dg_instrument_name(DgInstrument instrument)
+const char* instrument_name(Instrument instrument)
 {
     switch (instrument)
     {
-    case kDgInstrumentAll:
+    case kInstrumentAll:
         return "All";
-    case kDgInstrumentBass:
+    case kInstrumentBass:
         return "Bass";
-    case kDgInstrumentGuitar:
+    case kInstrumentGuitar:
         return "Guitar";
-    case kDgInstrumentCount:
+    case kInstrumentCount:
         break;
     }
 

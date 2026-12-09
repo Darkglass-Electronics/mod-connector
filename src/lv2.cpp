@@ -690,43 +690,45 @@ struct Lv2World::Impl
                     continue;
 
                 // darkglass category, e.g. "a dg:FuzzBlock"
-                if (std::strncmp(nodestr, LV2_DARKGLASS_PROPERTIES_PREFIX,
-                                 std::strlen(LV2_DARKGLASS_PROPERTIES_PREFIX)) == 0)
+                if (const char* cat = std::strstr(nodestr, LV2_DARKGLASS_PROPERTIES_PREFIX))
                 {
-                    /**/ if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__AmpBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryAmp;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__CabBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryCab;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__DelayBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryDelay;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__DistortionBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryDistortion;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__DynamicBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryDynamic;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__EQBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryEQ;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__FilterBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryFilter;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__FuzzBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryFuzz;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__LoaderBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryLoader;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__ModulationBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryModulation;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__OverdriveBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryOverdrive;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__PitchBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryPitch;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__ReverbBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryReverb;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__SynthBlock) == 0)
-                        retplugin->dgCategory = kDgCategorySynth;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__SystemBlock) == 0)
-                        retplugin->dgCategory = kDgCategorySystem;
-                    else if (std::strcmp(nodestr, LV2_DARKGLASS_PROPERTIES__UtilityBlock) == 0)
-                        retplugin->dgCategory = kDgCategoryUtility;
+                    cat += 32; // strlen(LV2_DARKGLASS_PROPERTIES_PREFIX)
 
-                    continue;
+                    /**/ if (std::strcmp(nodestr, "AmpBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryAmp;
+                    else if (std::strcmp(nodestr, "CabBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryCab;
+                    else if (std::strcmp(nodestr, "DelayBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryDelay;
+                    else if (std::strcmp(nodestr, "DistortionBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryDistortion;
+                    else if (std::strcmp(nodestr, "DynamicBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryDynamic;
+                    else if (std::strcmp(nodestr, "EQBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryEQ;
+                    else if (std::strcmp(nodestr, "FilterBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryFilter;
+                    else if (std::strcmp(nodestr, "FuzzBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryFuzz;
+                    else if (std::strcmp(nodestr, "LoaderBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryLoader;
+                    else if (std::strcmp(nodestr, "ModulationBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryModulation;
+                    else if (std::strcmp(nodestr, "OverdriveBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryOverdrive;
+                    else if (std::strcmp(nodestr, "PitchBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryPitch;
+                    else if (std::strcmp(nodestr, "ReverbBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryReverb;
+                    else if (std::strcmp(nodestr, "SynthBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategorySynth;
+                    else if (std::strcmp(nodestr, "SystemBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategorySystem;
+                    else if (std::strcmp(nodestr, "UtilityBlock") == 0)
+                        retplugin->dgCategory = kDarkglassCategoryUtility;
+
+                    if (retplugin->dgCategory != kDarkglassCategoryNone)
+                        continue;
                 }
 
                 if (const char* cat = std::strstr(nodestr, LV2_CORE_PREFIX))
@@ -817,34 +819,85 @@ struct Lv2World::Impl
             lilv_nodes_free(nodes);
         }
 
+        // apply darkglass category if not provided and we have a nice match from lv2 one
+        if (retplugin->dgCategory == kDarkglassCategoryNone)
+        {
+            switch (retplugin->category)
+            {
+            case kLv2CategoryDelay:
+                retplugin->dgCategory = kDarkglassCategoryDelay;
+                break;
+            case kLv2CategoryDynamics:
+            case kLv2CategoryDynamicsCompressor:
+            case kLv2CategoryDynamicsExpander:
+            case kLv2CategoryDynamicsLimiter:
+            case kLv2CategoryDynamicsGate:
+                retplugin->dgCategory = kDarkglassCategoryDynamic;
+                break;
+            case kLv2CategoryDynamicsAmplifier:
+                retplugin->dgCategory = kDarkglassCategoryAmp;
+                break;
+            case kLv2CategoryFilter:
+            case kLv2CategoryFilterAllpass:
+            case kLv2CategoryFilterBandpass:
+            case kLv2CategoryFilterComb:
+            case kLv2CategoryFilterHighpass:
+            case kLv2CategoryFilterLowpass:
+                retplugin->dgCategory = kDarkglassCategoryFilter;
+                break;
+            case kLv2CategoryFilterEqualiser:
+            case kLv2CategoryFilterEqualiserMultiband:
+            case kLv2CategoryFilterEqualiserParametric:
+                retplugin->dgCategory = kDarkglassCategoryEQ;
+                break;
+            case kLv2CategoryModulator:
+            case kLv2CategoryModulatorChorus:
+            case kLv2CategoryModulatorFlanger:
+            case kLv2CategoryModulatorPhaser:
+                retplugin->dgCategory = kDarkglassCategoryModulation;
+                break;
+            case kLv2CategoryReverb:
+                retplugin->dgCategory = kDarkglassCategoryReverb;
+                break;
+            case kLv2CategorySpectralPitchShifter:
+                retplugin->dgCategory = kDarkglassCategoryPitch;
+                break;
+            case kLv2CategoryUtility:
+            case kLv2CategoryUtilityAnalyser:
+            case kLv2CategoryUtilityMixer:
+                retplugin->dgCategory = kDarkglassCategoryUtility;
+                break;
+            case kLv2CategoryNone:
+            case kLv2CategoryDistortion: // too generic
+            case kLv2CategoryDistortionWaveshaper:
+            case kLv2CategoryDynamicsEnvelope:
+            case kLv2CategoryGenerator:
+            case kLv2CategoryGeneratorConstant:
+            case kLv2CategoryGeneratorOscillator:
+            case kLv2CategoryGeneratorInstrument:
+            case kLv2CategoryMIDI:
+            case kLv2CategorySpatial:
+            case kLv2CategorySpectral:
+            case kLv2CategorySimulator:
+            case kLv2CategoryUtilityConverter:
+            case kLv2CategoryUtilityFunction:
+            case kLv2CategoryCount:
+                break;
+            }
+        }
+
         // ------------------------------------------------------------------------------------------------------------
         // darkglass instrument, e.g. "dg:betterSuitedFor dg:bass"
         // missing or listing both bass and guitar means the plugin is meant for all instruments
 
         if (LilvNodes* const nodes = lilv_plugin_get_value(plugin, ns.darkglass_betterSuitedFor))
         {
-            bool bass = false;
-            bool guitar = false;
+            const char* const instrument = lilv_node_as_string(lilv_nodes_get_first(nodes));
 
-            LILV_FOREACH(nodes, it, nodes)
-            {
-                const LilvNode* const node = lilv_nodes_get(nodes, it);
-
-                if (! lilv_node_is_uri(node))
-                    continue;
-
-                const char* const instrument = lilv_node_as_uri(node);
-
-                if (std::strcmp(instrument, LV2_DARKGLASS_PROPERTIES__bass) == 0)
-                    bass = true;
-                else if (std::strcmp(instrument, LV2_DARKGLASS_PROPERTIES__guitar) == 0)
-                    guitar = true;
-            }
-
-            if (bass && ! guitar)
-                retplugin->dgInstrument = kDgInstrumentBass;
-            else if (guitar && ! bass)
-                retplugin->dgInstrument = kDgInstrumentGuitar;
+            /**/ if (std::strcmp(instrument, LV2_DARKGLASS_PROPERTIES__bass) == 0)
+                retplugin->betterSuitedFor = kInstrumentBass;
+            else if (std::strcmp(instrument, LV2_DARKGLASS_PROPERTIES__guitar) == 0)
+                retplugin->betterSuitedFor = kInstrumentGuitar;
 
             lilv_nodes_free(nodes);
         }
@@ -1319,6 +1372,7 @@ struct Lv2World::Impl
                         .uri = preseturi,
                         .name = lilv_node_as_string(plabel),
                         .comment = pcomment != nullptr ? lilv_node_as_string(pcomment) : "",
+                        .ports = {},
                     };
 
                     // load preset values
