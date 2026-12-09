@@ -18,9 +18,17 @@ add_executable(mod-connector-wasm)
 target_compile_definitions(mod-connector-wasm
     PUBLIC
         _DARKGLASS_DEVICE_PABLITO
+        BINDING_ACTUATOR_IDS="pot1","pot2","pot3","pot4","pot5","pot6","foot1","foot2","foot3","exp.pedal"
+        BINDING_ACTUATOR_PARAM_CHANGES_NOT_SAVED=0,0,0,0,0,0,0,0,0,1
+        JACK_CAPTURE_PORT_1="anagram-input:out"
+        JACK_CAPTURE_PORT_2="anagram-input:out"
+        JACK_PLAYBACK_MONITOR_PORT_1="__unused__"
+        JACK_PLAYBACK_MONITOR_PORT_2="__unused__"
+        JACK_PLAYBACK_PORT_1="anagram-output:in1"
+        JACK_PLAYBACK_PORT_2="anagram-output:in2"
         NUM_BINDING_ACTUATORS=10
-        NUM_BLOCK_CHAIN_ROWS=2
         NUM_BLOCKS_PER_PRESET=12
+        NUM_BLOCK_CHAIN_ROWS=2
         NUM_SCENES_PER_PRESET=126
         NDEBUG
 )
