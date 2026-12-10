@@ -1133,6 +1133,11 @@ private:
 
     static void setEnableChangesNotSavedToPreset(Block& blockdata, bool changesNotSavedToPreset);
     static void setParamChangesNotSavedToPreset(Block& blockdata, uint8_t paramIndex, bool changesNotSavedToPreset);
+
+    bool shouldBlockBeStereo(const uint8_t preset,
+                             const uint8_t row,
+                             const HostConnector::ChainRow& chaindata,
+                             const uint8_t block);
 };
 
 using HostBindings = HostConnector::Bindings;

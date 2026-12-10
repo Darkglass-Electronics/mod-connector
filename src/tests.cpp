@@ -142,6 +142,9 @@ class HostConnectorTests : public QObject,
         // ensure our required ports exist
         {
             const QStringList allports = q_jack_get_ports(client);
+            for (const QString& port : allports)
+                mod_log_info("Found port: %s", port.toUtf8().constData());
+
             assert_return(allports.contains(JACK_CAPTURE_PORT_1), false);
             assert_return(allports.contains(JACK_CAPTURE_PORT_2), false);
             assert_return(allports.contains(JACK_PLAYBACK_PORT_1), false);
@@ -1714,6 +1717,48 @@ class HostConnectorTests : public QObject,
         return true;
     }
 
+    // test moving an earlier buggy case where stereo connections failed
+    bool testSideChainAndTwoMonoBlocks()
+    {
+        mod_log_info("testSideChainAndTwoMonoBlocks()");
+
+        // create sidechain
+        assert_return(connector.replaceBlock(0, 0, SIDEOUTBLOCK), false);
+        assert_return(connector.replaceBlock(0, 1, SIDEINBLOCK), false);
+        // add stereo block sidechain
+        assert_return(connector.replaceBlock(1, 0, STEREOBLOCK), false);
+
+        // add two mono blocks on row 0 in immediate slots after sidechain
+        assert_return(connector.replaceBlock(0, 2, MONOBLOCK), false);
+        assert_return(connector.replaceBlock(0, 3, MONOBLOCK), false);
+
+        // row 0 connections
+        assert_return(checkOnlyConnection(blockPortIn1(0, 0), JACK_CAPTURE_PORT_1), false);
+        assert_return(checkOnly2Connections(blockPortOut1(0, 0), blockPortIn1(0, 1), blockPairPortIn1(0, 1)), false);
+        assert_return(checkOnlyConnection(blockPortOut1(0, 1), blockPortIn1(0, 2)), false);
+        assert_return(checkOnlyConnection(blockPairPortOut1(0, 1), blockPairPortIn1(0, 2)), false);
+        assert_return(checkOnlyConnection(blockPortOut1(0, 2), blockPortIn1(0, 3)), false);
+        assert_return(checkOnlyConnection(blockPairPortOut1(0, 2), blockPairPortIn1(0, 3)), false);
+        assert_return(checkOnlyConnection(blockPortOut1(0, 3), JACK_PLAYBACK_PORT_1), false);
+        assert_return(checkOnlyConnection(blockPairPortOut1(0, 3), JACK_PLAYBACK_PORT_2), false);
+        // row 1 connections
+        assert_return(checkOnly2Connections(blockPortOut2(0, 0), blockPortIn1(1, 0), blockPortIn2(1, 0)), false);
+        assert_return(checkOnlyConnection(blockPortIn1(1, 0), blockPortOut2(0, 0)), false);
+        assert_return(checkOnlyConnection(blockPortIn2(1, 0), blockPortOut2(0, 0)), false);
+        assert_return(checkOnlyConnectionBothWays(blockPortOut1(1, 0), blockPortIn2(0, 1)), false);
+        assert_return(checkOnlyConnectionBothWays(blockPortOut2(1, 0), blockPairPortIn2(0, 1)), false);
+        assert_return(testNoPassthrough(), false);
+
+        // remove all blocks
+        assert_return(connector.replaceBlock(0, 3, nullptr), false);
+        assert_return(connector.replaceBlock(0, 2, nullptr), false);
+        assert_return(connector.replaceBlock(0, 1, nullptr), false);
+        assert_return(connector.replaceBlock(1, 0, nullptr), false);
+        assert_return(connector.replaceBlock(0, 0, nullptr), false);
+
+        return true;
+    }
+
     bool testSideChain()
     {
         mod_log_info("testSideChain()");
@@ -1734,6 +1779,9 @@ class HostConnectorTests : public QObject,
         assert_return(testPassthrough(), false);
 
         assert_return(testSideChainSwapBlockRows(), false);
+        assert_return(testPassthrough(), false);
+
+        assert_return(testSideChainAndTwoMonoBlocks(), false);
         assert_return(testPassthrough(), false);
 
         return true;
