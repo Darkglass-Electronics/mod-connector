@@ -4969,7 +4969,7 @@ void HostConnector::hostEnsureStereoChain(const uint8_t preset,
     assert(!chain.capture[1].empty());
 
     // bool changed = false;
-    bool previousPluginStereoOut = shouldBlockBeStereo(preset, row, chain, blockStart);
+    bool previousPluginStereoOut = shouldBlockBeStereo(chain, preset, row, blockStart);
 
     // ----------------------------------------------------------------------------------------------------------------
     // part 1: deal with dual-mono and disconnect blocks where needed
@@ -4994,7 +4994,7 @@ void HostConnector::hostEnsureStereoChain(const uint8_t preset,
             {
                 // if dual mono wasn't enforced by current row, it might be enforced by next row
                 ChainRow& chain2data(active ? _current.chains[row + 1] : _presets[preset].chains[row + 1]);
-                newDualmono = shouldBlockBeStereo(preset, row + 1, chain2data, NUM_BLOCKS_PER_PRESET);
+                newDualmono = shouldBlockBeStereo(chain2data, preset, row + 1, NUM_BLOCKS_PER_PRESET);
             }
         }
 
@@ -7613,9 +7613,9 @@ void HostConnector::setParamChangesNotSavedToPreset(Block& blockdata,
 
 // --------------------------------------------------------------------------------------------------------------------
 
-bool HostConnector::shouldBlockBeStereo(const uint8_t preset,
+bool HostConnector::shouldBlockBeStereo(const HostConnector::ChainRow& chaindata,
+                                        const uint8_t preset,
                                         const uint8_t row,
-                                        const HostConnector::ChainRow& chaindata,
                                         const uint8_t block)
 {
     assert(block <= NUM_BLOCKS_PER_PRESET);
