@@ -327,24 +327,6 @@ static inline constexpr bool shouldSavePropertyToPreset(const uint32_t flags)
     return true;
 }
 
-static bool shouldBlockBeStereo(const HostConnector::ChainRow& chaindata, const uint8_t block)
-{
-    assert(block <= NUM_BLOCKS_PER_PRESET);
-
-    if (chaindata.capture[0] != chaindata.capture[1])
-        return true;
-
-    for (uint8_t bl = block - 1; bl != UINT8_MAX; --bl)
-    {
-        if (isNullBlock(chaindata.blocks[bl]))
-            continue;
-        if (chaindata.blocks[bl].meta.numOutputs == 2)
-            return true;
-    }
-
-    return false;
-}
-
 // --------------------------------------------------------------------------------------------------------------------
 
 static bool loadPresetRootFromFile(const char* const filename, nlohmann::json& j)
@@ -5195,7 +5177,7 @@ void HostConnector::hostEnsureStereoChain(const uint8_t preset,
     assert(!chain.capture[1].empty());
 
     // bool changed = false;
-    bool previousPluginStereoOut = shouldBlockBeStereo(chain, blockStart);
+    bool previousPluginStereoOut = shouldBlockBeStereo(chain, preset, row, blockStart);
 
     // ----------------------------------------------------------------------------------------------------------------
     // part 1: deal with dual-mono and disconnect blocks where needed
@@ -5220,7 +5202,7 @@ void HostConnector::hostEnsureStereoChain(const uint8_t preset,
             {
                 // if dual mono wasn't enforced by current row, it might be enforced by next row
                 ChainRow& chain2data(active ? _current.chains[row + 1] : _presets[preset].chains[row + 1]);
-                newDualmono = shouldBlockBeStereo(chain2data, NUM_BLOCKS_PER_PRESET);
+                newDualmono = shouldBlockBeStereo(chain2data, preset, row + 1, NUM_BLOCKS_PER_PRESET);
             }
         }
 
@@ -7829,6 +7811,31 @@ void HostConnector::setParamChangesNotSavedToPreset(Block& blockdata,
     }
     // paramdata.scenes.values.fill(paramdata.value);
     // paramdata.scenes.lastSavedValues.fill(paramdata.value);
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+bool HostConnector::shouldBlockBeStereo(const HostConnector::ChainRow& chaindata,
+                                        const uint8_t preset,
+                                        const uint8_t row,
+                                        const uint8_t block)
+{
+    assert(block <= NUM_BLOCKS_PER_PRESET);
+
+    if (chaindata.capture[0] != chaindata.capture[1])
+        return true;
+
+    // check if previous block in stereo out or a dual mono pair
+    for (uint8_t bl = block - 1; bl != UINT8_MAX; --bl)
+    {
+        if (isNullBlock(chaindata.blocks[bl]))
+            continue;
+        if (chaindata.blocks[bl].meta.numOutputs == 2 || 
+            (_mapper.get(preset, row, bl).pair != kMaxHostInstances))
+            return true;
+    }
+
+    return false;
 }
 
 // --------------------------------------------------------------------------------------------------------------------
