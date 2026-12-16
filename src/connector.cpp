@@ -329,6 +329,18 @@ static inline constexpr bool shouldSavePropertyToPreset(const uint32_t flags)
 
 // --------------------------------------------------------------------------------------------------------------------
 
+static constexpr uint16_t instanceIdFromInt(const int id) noexcept
+{
+    return id >= 0 ? id : kMaxHostInstances;
+}
+
+static constexpr int instanceIdToInt(const uint16_t id) noexcept
+{
+    return id != kMaxHostInstances ? id : -1;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
 static bool loadPresetRootFromFile(const char* const filename, nlohmann::json& j)
 {
     std::ifstream f(filename);
@@ -3812,16 +3824,25 @@ std::string HostConnector::serializeCurrentPreset() const
     // from Preset, not saved to json file
     j["filename"] = _current.filename;
 
-    // jack ports
+    // extended chains
     {
-        const ChainRow& chaindata(_current.chains[0]);
+        nlohmann::json& jchains = j["chains"];
 
-        j["jackPorts"] = {
-            { "capture1", chaindata.capture[0] },
-            { "capture2", chaindata.capture[1] },
-            { "playback1", chaindata.playback[0] },
-            { "playback2", chaindata.playback[1] },
-        };
+        for (uint8_t row = 0; row < NUM_BLOCK_CHAIN_ROWS; ++row)
+        {
+            const ChainRow& chaindata(_current.chains[row]);
+
+            jchains[std::to_string(row + 1)] = {
+                { "capture1", chaindata.capture[0] },
+                { "capture2", chaindata.capture[1] },
+                { "playback1", chaindata.playback[0] },
+                { "playback2", chaindata.playback[1] },
+                { "captureId1", instanceIdToInt(chaindata.captureId[0]) },
+                { "captureId2", instanceIdToInt(chaindata.captureId[1]) },
+                { "playbackId1", instanceIdToInt(chaindata.playbackId[0]) },
+                { "playbackId2", instanceIdToInt(chaindata.playbackId[1]) },
+            };
+        }
     }
 
     // instance mapping
@@ -3851,7 +3872,7 @@ std::string HostConnector::serializeCurrentPreset() const
                     }
 
                     instanceMapBlock["id"] = static_cast<int>(hbp.id);
-                    instanceMapBlock["pair"] = hbp.pair != kMaxHostInstances ? static_cast<int>(hbp.pair) : -1;
+                    instanceMapBlock["pair"] = instanceIdToInt(hbp.pair);
                 }
             }
         }
@@ -3864,8 +3885,10 @@ std::string HostConnector::serializeCurrentPreset() const
 
 bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
 {
-    assert_return(j.contains("jackPorts"), false);
+    assert_return(j.contains("chains"), false);
     assert_return(j.contains("hostInstanceMap"), false);
+
+    _host.feature_enable(Host::kFeatureProcessing, Host::kProcessingOffWithFadeOut);
 
     jsonPresetLoad(_current, j, false);
 
@@ -3881,9 +3904,40 @@ bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
     // from Preset, not saved to json file
     _current.filename = j["filename"];
 
+    // extended chains
+    {
+        const nlohmann::json& jchains = j["chains"];
+
+        for (uint8_t row = 0; row < NUM_BLOCK_CHAIN_ROWS; ++row)
+        {
+            const nlohmann::json& jchain = jchains[std::to_string(row + 1)];
+
+            ChainRow& chaindata(_current.chains[row]);
+
+            chaindata.capture = {
+                jchain["capture1"].get<std::string>(),
+                jchain["capture2"].get<std::string>(),
+            };
+            chaindata.playback = {
+                jchain["playback1"].get<std::string>(),
+                jchain["playback2"].get<std::string>(),
+            };
+            chaindata.captureId = {
+                instanceIdFromInt(jchain["captureId1"].get<int>()),
+                instanceIdFromInt(jchain["captureId2"].get<int>()),
+            };
+            chaindata.playbackId = {
+                instanceIdFromInt(jchain["playbackId1"].get<int>()),
+                instanceIdFromInt(jchain["playbackId2"].get<int>()),
+            };
+        }
+    }
+
     // instance mapping
     _mapper.reset();
 
+    // instance mapping
+    bool hasCorrectMapping;
     {
         const nlohmann::json& instanceMap = j["hostInstanceMap"];
         HostInstanceMapper::PresetsMapping mapping;
@@ -3915,8 +3969,8 @@ bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
                     assert_continue(pair == -1 || pair < kMaxHostInstances);
 
                     mapping[pr][row * NUM_BLOCKS_PER_PRESET + bl] = {
-                        id >= 0 ? static_cast<uint16_t>(id) : kMaxHostInstances,
-                        id >= 0 && pair >= 0 ? static_cast<uint16_t>(pair) : kMaxHostInstances,
+                        instanceIdFromInt(id),
+                        id >= 0 ? instanceIdFromInt(pair) : kMaxHostInstances,
                     };
 
                     if (_current.preset == pr && id >= 0)
@@ -3925,33 +3979,20 @@ bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
             }
         }
 
-        if (_current.numLoadedPlugins != numLoadedPlugins)
+        hasCorrectMapping = _current.numLoadedPlugins == numLoadedPlugins;
+
+        if (hasCorrectMapping)
+        {
+            _mapper.deserialize(std::move(mapping));
+            _host.feature_enable(Host::kFeatureProcessing, Host::kProcessingOnWithFadeIn);
+        }
+        else
         {
             mod_log_warn("mismatch numLoadedPlugins preset %u vs real %u", _current.numLoadedPlugins, numLoadedPlugins);
-            return false;
         }
-
-        _mapper.deserialize(std::move(mapping));
     }
 
-    // jack ports
-    {
-        const nlohmann::json& jackPorts = j["jackPorts"];
-
-        const std::array<std::string, 2> capture = {
-            jackPorts["capture1"].get<std::string>(),
-            jackPorts["capture2"].get<std::string>(),
-        };
-        const std::array<std::string, 2> playback = {
-            jackPorts["playback1"].get<std::string>(),
-            jackPorts["playback2"].get<std::string>(),
-        };
-
-        const Host::NonBlockingScopeWithAudioFades hnbs(_host);
-        setJackPorts(capture, playback);
-    }
-
-    return true;
+    return hasCorrectMapping;
 }
 
 // --------------------------------------------------------------------------------------------------------------------
