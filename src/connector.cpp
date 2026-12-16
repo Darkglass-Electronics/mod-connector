@@ -3835,7 +3835,9 @@ std::string HostConnector::serializeCurrentPreset() const
             const std::string rowkey = std::to_string(row + 1);
 
             if (! jchains.contains(rowkey))
-                jchains[rowkey] = nlohmann::json::object({});
+                jchains[rowkey] = nlohmann::json::object({
+                    { "blocks", nlohmann::json::object({}) },
+                });
 
             nlohmann::json& jchain = jchains[rowkey];
 
