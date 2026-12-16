@@ -1002,9 +1002,13 @@ void setNextPresetFileData(uint8_t preset, const char* data)
     FILE* const fd = std::fopen((kBankFilenames[preset] + ".tmp").c_str(), "w");
     assert_return(fd != nullptr,);
 
-    std::fputs("{\"type\":\"preset\",\"version\":1,\"preset\":", fd);
-    std::fwrite(data, 1, std::strlen(data), fd);
-    std::fputs("}", fd);
+    if (data != nullptr && *data != '\0')
+    {
+        std::fputs("{\"type\":\"preset\",\"version\":1,\"preset\":", fd);
+        std::fwrite(data, 1, std::strlen(data), fd);
+        std::fputs("}", fd);
+    }
+
     std::fflush(fd);
     std::fclose(fd);
 

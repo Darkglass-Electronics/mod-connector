@@ -3832,16 +3832,21 @@ std::string HostConnector::serializeCurrentPreset() const
         {
             const ChainRow& chaindata(_current.chains[row]);
 
-            jchains[std::to_string(row + 1)] = {
-                { "capture1", chaindata.capture[0] },
-                { "capture2", chaindata.capture[1] },
-                { "playback1", chaindata.playback[0] },
-                { "playback2", chaindata.playback[1] },
-                { "captureId1", instanceIdToInt(chaindata.captureId[0]) },
-                { "captureId2", instanceIdToInt(chaindata.captureId[1]) },
-                { "playbackId1", instanceIdToInt(chaindata.playbackId[0]) },
-                { "playbackId2", instanceIdToInt(chaindata.playbackId[1]) },
-            };
+            const std::string rowkey = std::to_string(row + 1);
+
+            if (! jchains.contains(rowkey))
+                jchains[rowkey] = nlohmann::json::object({});
+
+            nlohmann::json& jchain = jchains[rowkey];
+
+            jchain["capture1"] = chaindata.capture[0];
+            jchain["capture2"] = chaindata.capture[1];
+            jchain["playback1"] = chaindata.playback[0];
+            jchain["playback2"] = chaindata.playback[1];
+            jchain["captureId1"] = instanceIdToInt(chaindata.captureId[0]);
+            jchain["captureId2"] = instanceIdToInt(chaindata.captureId[1]);
+            jchain["playbackId1"] = instanceIdToInt(chaindata.playbackId[0]);
+            jchain["playbackId2"] = instanceIdToInt(chaindata.playbackId[1]);
         }
     }
 
@@ -3910,7 +3915,10 @@ bool HostConnector::deserializeToCurrentPreset(const nlohmann::json& j)
 
         for (uint8_t row = 0; row < NUM_BLOCK_CHAIN_ROWS; ++row)
         {
-            const nlohmann::json& jchain = jchains[std::to_string(row + 1)];
+            const std::string rowkey = std::to_string(row + 1);
+            assert_continue(jchains.contains(rowkey));
+
+            const nlohmann::json& jchain = jchains[rowkey];
 
             ChainRow& chaindata(_current.chains[row]);
 
