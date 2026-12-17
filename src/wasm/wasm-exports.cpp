@@ -519,7 +519,10 @@ bool switchPreset(uint8_t preset)
 __attribute__((used))
 void renamePreset(uint8_t preset, const char* name)
 {
+    const std::string filename = conn->current.filename;
+    conn->setPresetFilename(preset, kBankFilenames[preset].c_str());
     conn->renamePreset(preset, name);
+    conn->setPresetFilename(preset, filename.c_str());
 }
 
 // --------------------------------------------------------------------------------------------------------------------
