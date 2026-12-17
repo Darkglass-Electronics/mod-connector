@@ -4021,7 +4021,15 @@ bool HostConnector::deserializeToCurrentPreset(const char* const state)
         return false;
     }
 
-    return deserializeToCurrentPreset(j);
+    try {
+        return deserializeToCurrentPreset(j);
+    } catch (const std::exception& e) {
+        mod_log_warn("failed to deserialize state: %s", e.what());
+        return false;
+    } catch (...) {
+        mod_log_warn("failed to deserialize state: unknown exception");
+        return false;
+    }
 }
 
 // --------------------------------------------------------------------------------------------------------------------
