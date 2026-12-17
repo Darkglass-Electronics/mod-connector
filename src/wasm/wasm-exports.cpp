@@ -415,14 +415,6 @@ const char* getPresetName(uint8_t preset)
 // TODO
 // static bool updatePresetMetadataInFile(const char* filename, const std::string& key, const nlohmann::json& value);
 
-// TODO
-__attribute__((used))
-bool updatePresetNameInFile(uint8_t preset, const char* name)
-{
-    assert_return(preset < NUM_PRESETS_PER_BANK, false);
-    return HostConnector::updatePresetNameInFile(kBankFilenames[preset].c_str(), name);
-}
-
 __attribute__((used))
 bool loadCurrentPresetFromFile(uint8_t preset, bool replaceDefault, bool replaceMetadata)
 {
