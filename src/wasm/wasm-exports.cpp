@@ -405,6 +405,7 @@ __attribute__((used))
 const char* getPresetName(uint8_t preset)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK, nullptr);
+
     ret = HostConnector::getPresetNameFromFile(kBankFilenames[preset].c_str());
     return ret.c_str();
 }
@@ -419,6 +420,7 @@ __attribute__((used))
 bool loadCurrentPresetFromFile(uint8_t preset, bool replaceDefault, bool replaceMetadata)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK, false);
+
     return conn->loadCurrentPresetFromFile(kBankFilenames[preset].c_str(), replaceDefault, replaceMetadata);
 }
 
@@ -426,6 +428,7 @@ __attribute__((used))
 bool preloadPresetFromFile(uint8_t preset, bool discardMetadata)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK, false);
+
     return conn->preloadPresetFromFile(preset, kBankFilenames[preset].c_str(), discardMetadata);
 }
 
@@ -433,18 +436,25 @@ __attribute__((used))
 bool saveCurrentPresetToFile(uint8_t preset)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK, false);
+
     return conn->saveCurrentPresetToFile(kBankFilenames[preset].c_str());
 }
 
 __attribute__((used))
 bool reorderPresets(uint8_t orig, uint8_t dest)
 {
+    assert_return(orig < NUM_PRESETS_PER_BANK, false);
+    assert_return(dest < NUM_PRESETS_PER_BANK, false);
+
     return conn->reorderPresets(orig, dest);
 }
 
 __attribute__((used))
 void swapPresets(uint8_t presetA, uint8_t presetB, bool swapFiles = true)
 {
+    assert_return(presetA < NUM_PRESETS_PER_BANK,);
+    assert_return(presetB < NUM_PRESETS_PER_BANK,);
+
     conn->swapPresets(presetA, presetB, swapFiles);
 }
 
@@ -480,6 +490,7 @@ __attribute__((used))
 void setPresetFilename(uint8_t preset, const char* filename)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK,);
+
     conn->setPresetFilename(preset, filename);
 }
 
@@ -487,6 +498,7 @@ __attribute__((used))
 void setPresetName(uint8_t preset, const char* name)
 {
     assert_return(preset < NUM_PRESETS_PER_BANK,);
+
     conn->setPresetName(preset, name);
 }
 
@@ -505,16 +517,25 @@ void setCurrentPresetName(const char* name)
 __attribute__((used))
 bool switchPreset(uint8_t preset)
 {
+    assert_return(preset < NUM_PRESETS_PER_BANK, false);
+
     return conn->switchPreset(preset);
 }
 
 __attribute__((used))
 void renamePreset(uint8_t preset, const char* name)
 {
-    const std::string filename = conn->current.filename;
+    assert_return(preset < NUM_PRESETS_PER_BANK,);
+
+    const std::string filename = conn->getCurrentPreset(preset).filename;
     conn->setPresetFilename(preset, kBankFilenames[preset].c_str());
     conn->renamePreset(preset, name);
     conn->setPresetFilename(preset, filename.c_str());
+
+    // default behaviour doesn't modify underlying file until a manual save
+    // do it differently for wasm builds - always save
+    if (conn->current.preset == preset)
+        HostConnector::updatePresetNameInFile(kBankFilenames[preset].c_str(), name);
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -917,7 +938,6 @@ void setBlockPropertyByURI(uint8_t row, uint8_t block, const char* uri, const ch
 {
     conn->setBlockProperty(row, block, uri, value);
 }
-
 
 // --------------------------------------------------------------------------------------------------------------------
 
