@@ -1783,9 +1783,21 @@ bool HostConnector::replaceBlock(const uint8_t row,
                                  const bool clearBindingsForReplacementBlock, 
                                  const bool keepCurrentData)
 {
+    return replaceBlockInternal(row, block, uri, clearBindingsForReplacementBlock, keepCurrentData, nullptr);
+}
+
+bool HostConnector::replaceBlockInternal(const uint8_t row,
+                                         const uint8_t block,
+                                         const char* const uri,
+                                         const bool clearBindingsForReplacementBlock,
+                                         const bool keepCurrentData,
+                                         const BlockClipboard* const pasteData)
+{
     mod_log_debug("replaceBlock(%u, %u, \"%s\")", row, block, uri);
     assert(row < NUM_BLOCK_CHAIN_ROWS);
     assert(block < NUM_BLOCKS_PER_PRESET);
+
+    assert(!(keepCurrentData && pasteData != nullptr));
 
     ChainRow& chaindata(_current.chains[row]);
     assert_return(!chaindata.capture[0].empty(), false);
@@ -1959,7 +1971,17 @@ bool HostConnector::replaceBlock(const uint8_t row,
                 blockdata.meta.numOutputs = numOutputs;
                 blockdata.meta.numSideInputs = numSideInputs;
                 blockdata.meta.numSideOutputs = numSideOutputs;
+            }
+            else
+            {
+                initBlock(blockdata, plugin, numInputs, numOutputs, numSideInputs, numSideOutputs);
 
+                if (pasteData != nullptr)
+                    applyBlockClipboard(blockdata, *pasteData);
+            }
+
+            if (keepCurrentData || pasteData != nullptr)
+            {
                 if (!blockdata.enabled)
                     _host.bypass(hbp.id, true);
 
@@ -1975,10 +1997,6 @@ bool HostConnector::replaceBlock(const uint8_t row,
                     if (propdata.value != propdata.meta.defpath)
                         _host.patch_set(hbp.id, propdata.uri.c_str(), propdata.value.c_str());
                 }
-            }
-            else
-            {
-                initBlock(blockdata, plugin, numInputs, numOutputs, numSideInputs, numSideOutputs);
             }
 
             for (Parameter& paramdata : blockdata.parameters)
@@ -2345,6 +2363,158 @@ bool HostConnector::saveBlockStateAsDefault(const uint8_t row, const uint8_t blo
     safeJsonSave(j, defdir + "/defaults.json");
 
     return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+bool HostConnector::copyBlock(const uint8_t row, const uint8_t block)
+{
+    mod_log_debug("copyBlock(%u, %u)", row, block);
+    assert(row < NUM_BLOCK_CHAIN_ROWS);
+    assert(block < NUM_BLOCKS_PER_PRESET);
+
+    const Block& blockdata(_current.chains[row].blocks[block]);
+    assert_return(!isNullBlock(blockdata), false);
+
+    BlockClipboard& clip = _clipboard.emplace();
+    clip.uri = blockdata.uri;
+    clip.name = blockdata.meta.name;
+    clip.quickpotSymbol = blockdata.quickpotSymbol;
+    clip.enabled = blockdata.meta.enable.changesNotSavedToPreset ? true : blockdata.enabled;
+    clip.numSideInputs = blockdata.meta.numSideInputs;
+    clip.numSideOutputs = blockdata.meta.numSideOutputs;
+
+    for (const Parameter& paramdata : blockdata.parameters)
+    {
+        if (isNullURI(paramdata.symbol))
+            break;
+        if (! shouldSaveParameterToPreset(paramdata.meta.flags))
+            continue;
+
+        clip.parameters.emplace_back(paramdata.symbol, paramdata.value);
+    }
+
+    for (const Property& propdata : blockdata.properties)
+    {
+        if (isNullURI(propdata.uri))
+            break;
+        if (! shouldSavePropertyToPreset(propdata.meta.flags))
+            continue;
+
+        clip.properties.emplace_back(propdata.uri, propdata.value);
+    }
+
+    return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+const std::string& HostConnector::getCopiedBlockName() const
+{
+    static const std::string empty;
+    return _clipboard ? _clipboard->name : empty;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+const std::string& HostConnector::getCopiedBlockURI() const
+{
+    static const std::string empty;
+    return _clipboard ? _clipboard->uri : empty;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+bool HostConnector::canPasteBlock(const uint8_t row, const uint8_t block, const bool replaceExisting) const
+{
+    if (! _clipboard)
+        return false;
+    if (row >= NUM_BLOCK_CHAIN_ROWS || block >= NUM_BLOCKS_PER_PRESET)
+        return false;
+    if (! replaceExisting && ! isNullBlock(_current.chains[row].blocks[block]))
+        return false;
+    if (_current.chains[row].capture[0].empty())
+        return false;
+
+    // NOTE plugin might have been removed since copying
+    if (lv2world.getPluginByURI(_clipboard->uri.c_str()) == nullptr)
+        return false;
+
+    if (_clipboard->numSideInputs != 0 && (row != 0 || ! canAddSidechainInput(row, block)))
+        return false;
+    if (_clipboard->numSideOutputs != 0 && (row != 0 || ! canAddSidechainOutput(row, block)))
+        return false;
+
+    return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+bool HostConnector::pasteBlock(const uint8_t row, const uint8_t block, const bool replaceExisting)
+{
+    mod_log_debug("pasteBlock(%u, %u, %s)", row, block, bool2str(replaceExisting));
+
+    if (! canPasteBlock(row, block, replaceExisting))
+    {
+        mod_log_warn("pasteBlock(%u, %u, %s) - cannot paste here, rejected", row, block, bool2str(replaceExisting));
+        return false;
+    }
+
+    // NOTE replacing a block with the same URI clears it, so clear it first
+    if (_current.chains[row].blocks[block].uri == _clipboard->uri &&
+        ! replaceBlockInternal(row, block, nullptr, true, false, nullptr))
+        return false;
+
+    return replaceBlockInternal(row, block, _clipboard->uri.c_str(), true, false, &_clipboard.value());
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+void HostConnector::applyBlockClipboard(Block& blockdata, const BlockClipboard& clip) const
+{
+    blockdata.enabled = clip.enabled;
+    blockdata.scenes.enableValues.fill(clip.enabled);
+    blockdata.scenes.lastSavedEnableValues.fill(clip.enabled);
+
+    if (! clip.quickpotSymbol.empty())
+    {
+        const auto it = blockdata.parameterSymbolToIndexMap.find(clip.quickpotSymbol);
+
+        if (it != blockdata.parameterSymbolToIndexMap.end() &&
+            (blockdata.parameters[it->second].meta.flags & Lv2ParameterNotAllowedInQuickPot) == 0)
+        {
+            blockdata.quickpotSymbol = clip.quickpotSymbol;
+            blockdata.meta.quickpotIndex = it->second;
+        }
+    }
+
+    for (const auto& [symbol, value] : clip.parameters)
+    {
+        const auto it = blockdata.parameterSymbolToIndexMap.find(symbol);
+        if (it == blockdata.parameterSymbolToIndexMap.end())
+            continue;
+
+        Parameter& paramdata = blockdata.parameters[it->second];
+        if ((paramdata.meta.flags & Lv2ParameterNotAllowedToChange) != 0)
+            continue;
+
+        paramdata.value = std::clamp(value, paramdata.meta.min, paramdata.meta.max);
+        paramdata.scenes.values.fill(paramdata.value);
+        paramdata.scenes.lastSavedValues.fill(paramdata.value);
+    }
+
+    for (const auto& [uri, value] : clip.properties)
+    {
+        const auto it = blockdata.propertyURIToIndexMap.find(uri);
+        if (it == blockdata.propertyURIToIndexMap.end())
+            continue;
+
+        Property& propdata = blockdata.properties[it->second];
+        if ((propdata.meta.flags & Lv2PropertyNotAllowedToChange) != 0)
+            continue;
+
+        propdata.value = value;
+    }
 }
 
 // --------------------------------------------------------------------------------------------------------------------
