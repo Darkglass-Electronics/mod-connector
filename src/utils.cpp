@@ -123,7 +123,7 @@ bool getSupportedPluginIO(const std::shared_ptr<const Lv2Plugin>& plugin,
 
         if ((port.flags & Lv2PortIsSidechain) != 0)
         {
-            if (++((port.flags & Lv2PortIsOutput) != 0 ? numSideOutputs : numSideInputs) > 1)
+            if (++((port.flags & Lv2PortIsOutput) != 0 ? numSideOutputs : numSideInputs) > 2)
                 break;
         }
         else
@@ -137,7 +137,7 @@ bool getSupportedPluginIO(const std::shared_ptr<const Lv2Plugin>& plugin,
         return false;
     if (numInputs > 2 || numOutputs > 2)
         return false;
-    if (numSideInputs > 1 || numSideOutputs > 1)
+    if (numSideInputs > 2 || numSideOutputs > 1)
         return false;
 
     return true;

@@ -1850,8 +1850,15 @@ bool HostConnector::replaceBlock(const uint8_t row,
         return true;
     }
 
+    bool isStereoVariant = false;
+    if (!(isNullURI(uri)) && !isNullURI(blockdata.uri))
+    {
+        const size_t minLen = std::min(strlen(uri), blockdata.uri.size());
+        isStereoVariant = strncmp(uri, blockdata.uri.c_str(), minLen) == 0;
+    }
+
     // check if we can remove the block, might be refused due to sidechain setup
-    if (blockdata.meta.numSideOutputs != 0)
+    if (blockdata.meta.numSideOutputs != 0 && !isStereoVariant)
     {
         for (uint8_t bl = block + 1; bl < NUM_BLOCKS_PER_PRESET; ++bl)
         {
@@ -5147,29 +5154,34 @@ void HostConnector::hostSetupSideIO(const uint8_t preset,
         constexpr uint32_t flagsToCheck = Lv2PortIsAudio|Lv2PortIsSidechain|Lv2PortIsOutput;
         constexpr uint32_t flagsWanted = Lv2PortIsAudio|Lv2PortIsSidechain;
 
+        uint8_t playbackIndex = 0;
+
         for (const Lv2Port& port : blockdata.plugin->ports)
         {
             if ((port.flags & flagsToCheck) != flagsWanted)
                 continue;
 
-            nextChainRow.playback[0] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
+            nextChainRow.playback[playbackIndex] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
                                                           hbp.id,
                                                           port.symbol.c_str());
-            nextChainRow.playbackId[0] = hbp.id;
+            nextChainRow.playbackId[playbackIndex++] = hbp.id;
 
             if (hbp.pair != kMaxHostInstances)
             {
-                nextChainRow.playback[1] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
+                nextChainRow.playback[playbackIndex] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
                                                               hbp.pair,
                                                               port.symbol.c_str());
-                nextChainRow.playbackId[1] = hbp.pair;
+                nextChainRow.playbackId[playbackIndex++] = hbp.pair;
             }
-            else
-            {
-                nextChainRow.playback[1] = nextChainRow.playback[0];
-                nextChainRow.playbackId[1] = nextChainRow.playbackId[0];
-            }
-            break;
+            
+            if (playbackIndex >= 2)
+                break;
+        }
+
+        if (playbackIndex == 1)
+        {
+            nextChainRow.playback[1] = nextChainRow.playback[0];
+            nextChainRow.playbackId[1] = nextChainRow.playbackId[0];
         }
     }
 
@@ -5177,30 +5189,34 @@ void HostConnector::hostSetupSideIO(const uint8_t preset,
     {
         constexpr uint32_t flags = Lv2PortIsAudio|Lv2PortIsSidechain|Lv2PortIsOutput;
 
+        uint8_t captureIndex = 0;
+
         for (const Lv2Port& port : blockdata.plugin->ports)
         {
             if ((port.flags & flags) != flags)
                 continue;
 
-            nextChainRow.capture[0] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
+            nextChainRow.capture[captureIndex] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
                                                          hbp.id,
                                                          port.symbol.c_str());
-            nextChainRow.captureId[0] = hbp.id;
+            nextChainRow.captureId[captureIndex++] = hbp.id;
 
             if (hbp.pair != kMaxHostInstances)
             {
-                nextChainRow.capture[1] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
+                nextChainRow.capture[captureIndex] = format(MOD_HOST_EFFECT_PREFIX "%d:%s",
                                                              hbp.pair,
                                                              port.symbol.c_str());
-                nextChainRow.captureId[1] = hbp.pair;
-            }
-            else
-            {
-                nextChainRow.capture[1] = nextChainRow.capture[0];
-                nextChainRow.captureId[1] = nextChainRow.captureId[0];
+                nextChainRow.captureId[captureIndex++] = hbp.pair;
             }
 
-            break;
+            if (captureIndex >= 2)
+                break;
+        }
+
+        if (captureIndex == 1)
+        {
+            nextChainRow.capture[1] = nextChainRow.capture[0];
+            nextChainRow.captureId[1] = nextChainRow.captureId[0];
         }
     }
 }
