@@ -712,6 +712,27 @@ const HostConnector::Preset& HostConnector::getCurrentPreset(const uint8_t prese
 
 // --------------------------------------------------------------------------------------------------------------------
 
+uint8_t HostConnector::getSidechainSourceBlock(uint8_t row, uint8_t block) const
+{
+    assert_return(row == 0, UINT8_MAX);
+    assert(block < NUM_BLOCKS_PER_PRESET);
+
+    const ChainRow& chaindata(_current.chains[0]);
+
+    for (uint8_t bl = block - 1; bl != UINT8_MAX; --bl)
+    {
+        const Block& blockdata(chaindata.blocks[bl]);
+        if (isNullBlock(blockdata))
+            continue;
+        if (blockdata.meta.numSideInputs != 0)
+            return UINT8_MAX;
+        if (blockdata.meta.numSideOutputs != 0)
+            return bl;
+    }
+
+    return UINT8_MAX;
+}
+
 bool HostConnector::canAddSidechainInput(const uint8_t row, const uint8_t block) const
 {
     assert_return(row == 0, false);
@@ -727,22 +748,7 @@ bool HostConnector::canAddSidechainInput(const uint8_t row, const uint8_t block)
     const ChainRow& chaindata(_current.chains[0]);
 
     // must have a matching sidechain output/capture/source before
-    bool hasMatchingSource = false;
-    for (uint8_t bl = block - 1; bl != UINT8_MAX; --bl)
-    {
-        const Block& blockdata(chaindata.blocks[bl]);
-        if (isNullBlock(blockdata))
-            continue;
-        if (blockdata.meta.numSideInputs != 0)
-            return false;
-        if (blockdata.meta.numSideOutputs != 0)
-        {
-            hasMatchingSource = true;
-            break;
-        }
-    }
-
-    if (!hasMatchingSource)
+    if (getSidechainSourceBlock(row, block) == UINT8_MAX)
         return false;
 
     // must NOT have sidechain input after
@@ -4048,6 +4054,32 @@ void HostConnector::setBlockQuickpot(const uint8_t row, const uint8_t block, con
 
     blockdata.quickpotSymbol = symbol;
     blockdata.meta.quickpotIndex = paramIndex;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+void HostConnector::setBlockParameterState(uint8_t row,
+                                           uint8_t block,
+                                           uint8_t paramIndex,
+                                           Lv2ParameterState state)
+{
+    mod_log_debug("setBlockParameterState(%u, %u, %u, %d)",
+                  row, block, paramIndex, state);
+    assert(row < NUM_BLOCK_CHAIN_ROWS);
+    assert(block < NUM_BLOCKS_PER_PRESET);
+    assert(paramIndex < MAX_PARAMS_PER_BLOCK);
+
+    Block& blockdata(_current.chains[row].blocks[block]);
+    assert_return(!isNullBlock(blockdata),);
+    assert_return(paramIndex < blockdata.parameters.size(),);
+
+    const HostBlockPair hbp = _mapper.get(_current.preset, row, block);
+    assert_return(hbp.id != kMaxHostInstances,);
+
+    Parameter& paramdata(blockdata.parameters[paramIndex]);
+    assert_return(!isNullURI(paramdata.symbol),);
+
+    paramdata.meta.state = state;
 }
 
 // --------------------------------------------------------------------------------------------------------------------

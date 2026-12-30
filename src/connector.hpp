@@ -557,6 +557,9 @@ public:
     // returns current state if preset is currently active, otherwise the preset state from the current bank
     [[nodiscard]] const Preset& getCurrentPreset(uint8_t preset) const;
 
+    // get block index of a sidechain source block for a sidechain input block or UINT8_MAX if none exists
+    [[nodiscard]] uint8_t getSidechainSourceBlock(uint8_t row, uint8_t block) const;
+
     // check if possible to add a sidechan input/playback/sink block
     // requires an output/capture/source to be present first, or have an unmatched pair
     [[nodiscard]] bool canAddSidechainInput(uint8_t row, uint8_t block) const;
@@ -880,6 +883,13 @@ public:
 
     // set a block quickpot, based on port symbol
     void setBlockQuickpot(uint8_t row, uint8_t block, const char* symbol);
+
+    // set a block parameter's state
+    // WARNING: use carefully only for special cases. Normally parameter/port states should be updated by the plugin only.
+    void setBlockParameterState(uint8_t row,
+                                uint8_t block,
+                                uint8_t paramIndex,
+                                Lv2ParameterState state);
 
     // enable monitoring for block output parameter
     bool monitorBlockOutputParameter(uint8_t row, uint8_t block, uint8_t paramIndex, bool enable = true);
