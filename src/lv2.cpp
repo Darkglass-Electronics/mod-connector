@@ -694,37 +694,37 @@ struct Lv2World::Impl
                 {
                     cat += 32; // strlen(LV2_DARKGLASS_PROPERTIES_PREFIX)
 
-                    /**/ if (std::strcmp(nodestr, "AmpBlock") == 0)
+                    /**/ if (std::strcmp(cat, "AmpBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryAmp;
-                    else if (std::strcmp(nodestr, "CabBlock") == 0)
+                    else if (std::strcmp(cat, "CabBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryCab;
-                    else if (std::strcmp(nodestr, "DelayBlock") == 0)
+                    else if (std::strcmp(cat, "DelayBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryDelay;
-                    else if (std::strcmp(nodestr, "DistortionBlock") == 0)
+                    else if (std::strcmp(cat, "DistortionBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryDistortion;
-                    else if (std::strcmp(nodestr, "DynamicBlock") == 0)
+                    else if (std::strcmp(cat, "DynamicBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryDynamic;
-                    else if (std::strcmp(nodestr, "EQBlock") == 0)
+                    else if (std::strcmp(cat, "EQBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryEQ;
-                    else if (std::strcmp(nodestr, "FilterBlock") == 0)
+                    else if (std::strcmp(cat, "FilterBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryFilter;
-                    else if (std::strcmp(nodestr, "FuzzBlock") == 0)
+                    else if (std::strcmp(cat, "FuzzBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryFuzz;
-                    else if (std::strcmp(nodestr, "LoaderBlock") == 0)
+                    else if (std::strcmp(cat, "LoaderBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryLoader;
-                    else if (std::strcmp(nodestr, "ModulationBlock") == 0)
+                    else if (std::strcmp(cat, "ModulationBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryModulation;
-                    else if (std::strcmp(nodestr, "OverdriveBlock") == 0)
+                    else if (std::strcmp(cat, "OverdriveBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryOverdrive;
-                    else if (std::strcmp(nodestr, "PitchBlock") == 0)
+                    else if (std::strcmp(cat, "PitchBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryPitch;
-                    else if (std::strcmp(nodestr, "ReverbBlock") == 0)
+                    else if (std::strcmp(cat, "ReverbBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryReverb;
-                    else if (std::strcmp(nodestr, "SynthBlock") == 0)
+                    else if (std::strcmp(cat, "SynthBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategorySynth;
-                    else if (std::strcmp(nodestr, "SystemBlock") == 0)
+                    else if (std::strcmp(cat, "SystemBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategorySystem;
-                    else if (std::strcmp(nodestr, "UtilityBlock") == 0)
+                    else if (std::strcmp(cat, "UtilityBlock") == 0)
                         retplugin->dgCategory = kDarkglassCategoryUtility;
 
                     if (retplugin->dgCategory != kDarkglassCategoryNone)
