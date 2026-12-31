@@ -256,6 +256,11 @@ static bool isNullBlock(const HostConnector::Block& blockdata)
     return isNullURI(blockdata.uri);
 }
 
+static bool isNullBlock(const HostConnector::BlockData& blockdata)
+{
+    return isNullURI(blockdata.uri);
+}
+
 // --------------------------------------------------------------------------------------------------------------------
 
 static constexpr const char* SceneMode2Str(const HostSceneMode sceneMode)
@@ -1776,15 +1781,27 @@ bool HostConnector::reorderBlock(const uint8_t row, const uint8_t orig, const ui
 
 // --------------------------------------------------------------------------------------------------------------------
 
-bool HostConnector::replaceBlock(const uint8_t row, 
-                                 const uint8_t block, 
-                                 const char* const uri, 
-                                 const bool clearBindingsForReplacementBlock, 
+bool HostConnector::replaceBlock(const uint8_t row,
+                                 const uint8_t block,
+                                 const char* const uri,
+                                 const bool clearBindingsForReplacementBlock,
                                  const bool keepCurrentData)
+{
+    return replaceBlockInternal(row, block, uri, clearBindingsForReplacementBlock, keepCurrentData, {});
+}
+
+bool HostConnector::replaceBlockInternal(const uint8_t row,
+                                         const uint8_t block,
+                                         const char* const uri,
+                                         const bool clearBindingsForReplacementBlock,
+                                         const bool keepCurrentData,
+                                         const std::optional<BlockData>& blockdataSrc)
 {
     mod_log_debug("replaceBlock(%u, %u, \"%s\")", row, block, uri);
     assert(row < NUM_BLOCK_CHAIN_ROWS);
     assert(block < NUM_BLOCKS_PER_PRESET);
+
+    assert(!(keepCurrentData && blockdataSrc.has_value()));
 
     ChainRow& chaindata(_current.chains[row]);
     assert_return(!chaindata.capture[0].empty(), false);
@@ -1958,7 +1975,17 @@ bool HostConnector::replaceBlock(const uint8_t row,
                 blockdata.meta.numOutputs = numOutputs;
                 blockdata.meta.numSideInputs = numSideInputs;
                 blockdata.meta.numSideOutputs = numSideOutputs;
+            }
+            else
+            {
+                initBlock(blockdata, plugin, numInputs, numOutputs, numSideInputs, numSideOutputs);
 
+                if (blockdataSrc.has_value())
+                    applyBlockData(blockdata, blockdataSrc.value());
+            }
+
+            if (keepCurrentData || blockdataSrc.has_value())
+            {
                 if (!blockdata.enabled)
                     _host.bypass(hbp.id, true);
 
@@ -1974,10 +2001,6 @@ bool HostConnector::replaceBlock(const uint8_t row,
                     if (propdata.value != propdata.meta.defpath)
                         _host.patch_set(hbp.id, propdata.uri.c_str(), propdata.value.c_str());
                 }
-            }
-            else
-            {
-                initBlock(blockdata, plugin, numInputs, numOutputs, numSideInputs, numSideOutputs);
             }
 
             for (Parameter& paramdata : blockdata.parameters)
@@ -2344,6 +2367,113 @@ bool HostConnector::saveBlockStateAsDefault(const uint8_t row, const uint8_t blo
     safeJsonSave(j, defdir + "/defaults.json");
 
     return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+bool HostConnector::copyBlock(const uint8_t row, const uint8_t block, BlockData& blockdata)
+{
+    mod_log_debug("copyBlock(%u, %u, ...)", row, block);
+    assert(row < NUM_BLOCK_CHAIN_ROWS);
+    assert(block < NUM_BLOCKS_PER_PRESET);
+
+    const Block& blockdataSrc(_current.chains[row].blocks[block]);
+    assert_return(!isNullBlock(blockdataSrc), false);
+
+    blockdata.uri = blockdataSrc.uri;
+    blockdata.name = blockdataSrc.meta.name;
+    blockdata.quickpotSymbol = blockdataSrc.quickpotSymbol;
+    blockdata.enabled = blockdataSrc.meta.enable.changesNotSavedToPreset ? true : blockdataSrc.enabled;
+
+    for (const Parameter& paramdata : blockdataSrc.parameters)
+    {
+        if (isNullURI(paramdata.symbol))
+            break;
+        if (! shouldSaveParameterToPreset(paramdata.meta.flags))
+            continue;
+
+        blockdata.parameters[paramdata.symbol] = paramdata.value;
+    }
+
+    for (const Property& propdata : blockdataSrc.properties)
+    {
+        if (isNullURI(propdata.uri))
+            break;
+        if (! shouldSavePropertyToPreset(propdata.meta.flags))
+            continue;
+
+        blockdata.properties[propdata.uri] = propdata.value;
+    }
+
+    return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+bool HostConnector::canPasteBlock(const uint8_t row,
+                                  const uint8_t block,
+                                  const BlockData& blockdata,
+                                  const bool replaceExisting) const
+{
+    mod_log_debug("canPasteBlock(%u, %u, ..., %s)", row, block, bool2str(replaceExisting));
+    assert(row < NUM_BLOCK_CHAIN_ROWS);
+    assert(block < NUM_BLOCKS_PER_PRESET);
+
+    if (isNullBlock(blockdata))
+        return false;
+    if (! replaceExisting && ! isNullBlock(_current.chains[row].blocks[block]))
+        return false;
+    if (_current.chains[row].capture[0].empty())
+        return false;
+
+    // NOTE plugin might have been removed since copying
+    std::shared_ptr<const Lv2Plugin> plugin = lv2world.getPluginByURI(blockdata.uri.c_str());
+    if (plugin == nullptr)
+        return false;
+
+    uint8_t numInputs, numOutputs, numSideInputs, numSideOutputs;
+    if (!getSupportedPluginIO(plugin, numInputs, numOutputs, numSideInputs, numSideOutputs))
+    {
+        mod_log_warn("canPasteBlock(%u, %u, ..., %s): unsupported IO, rejected",
+                     row,
+                     block,
+                     bool2str(replaceExisting));
+        return false;
+    }
+
+    if (numSideInputs != 0 && (row != 0 || ! canAddSidechainInput(row, block)))
+        return false;
+    if (numSideOutputs != 0 && (row != 0 || ! canAddSidechainOutput(row, block)))
+        return false;
+
+    return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+bool HostConnector::pasteBlock(const uint8_t row,
+                               const uint8_t block,
+                               const BlockData& blockdata,
+                               const bool replaceExisting)
+{
+    mod_log_debug("pasteBlock(%u, %u, ..., %s)", row, block, bool2str(replaceExisting));
+    assert(row < NUM_BLOCK_CHAIN_ROWS);
+    assert(block < NUM_BLOCKS_PER_PRESET);
+
+    if (! canPasteBlock(row, block, blockdata, replaceExisting))
+    {
+        mod_log_warn("pasteBlock(%u, %u, ..., %s) - cannot paste here, rejected",
+                     row,
+                     block,
+                     bool2str(replaceExisting));
+        return false;
+    }
+
+    // NOTE replacing a block with the same URI clears it, so clear it first
+    if (_current.chains[row].blocks[block].uri == blockdata.uri && ! replaceBlockInternal(row, block, nullptr))
+        return false;
+
+    return replaceBlockInternal(row, block, blockdata.uri.c_str(), true, false, blockdata);
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -7733,6 +7863,55 @@ void HostConnector::initBlock(HostConnector::Block& blockdata,
             break;
         paramdata.scenes.values.fill(paramdata.value);
         paramdata.scenes.lastSavedValues.fill(paramdata.value);
+    }
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+void HostConnector::applyBlockData(Block& blockdata, const BlockData& blockdataSrc)
+{
+    blockdata.enabled = blockdataSrc.enabled;
+    blockdata.scenes.enableValues.fill(blockdataSrc.enabled);
+    blockdata.scenes.lastSavedEnableValues.fill(blockdataSrc.enabled);
+
+    if (! blockdataSrc.quickpotSymbol.empty())
+    {
+        const auto it = blockdata.parameterSymbolToIndexMap.find(blockdataSrc.quickpotSymbol);
+
+        if (it != blockdata.parameterSymbolToIndexMap.end() &&
+            (blockdata.parameters[it->second].meta.flags & Lv2ParameterNotAllowedInQuickPot) == 0)
+        {
+            blockdata.quickpotSymbol = blockdataSrc.quickpotSymbol;
+            blockdata.meta.quickpotIndex = it->second;
+        }
+    }
+
+    for (const auto& [symbol, value] : blockdataSrc.parameters)
+    {
+        const auto it = blockdata.parameterSymbolToIndexMap.find(symbol);
+        if (it == blockdata.parameterSymbolToIndexMap.end())
+            continue;
+
+        Parameter& paramdata = blockdata.parameters[it->second];
+        if ((paramdata.meta.flags & Lv2ParameterNotAllowedToChange) != 0)
+            continue;
+
+        paramdata.value = std::clamp(value, paramdata.meta.min, paramdata.meta.max);
+        paramdata.scenes.values.fill(paramdata.value);
+        paramdata.scenes.lastSavedValues.fill(paramdata.value);
+    }
+
+    for (const auto& [uri, value] : blockdataSrc.properties)
+    {
+        const auto it = blockdata.propertyURIToIndexMap.find(uri);
+        if (it == blockdata.propertyURIToIndexMap.end())
+            continue;
+
+        Property& propdata = blockdata.properties[it->second];
+        if ((propdata.meta.flags & Lv2PropertyNotAllowedToChange) != 0)
+            continue;
+
+        propdata.value = value;
     }
 }
 
