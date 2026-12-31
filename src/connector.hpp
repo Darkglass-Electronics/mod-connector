@@ -479,7 +479,7 @@ public:
 
     // list of virtual parameters per plugin
     // NOTE symbol MUST start with ":" and not be ":bypass"
-    std::unordered_map<std::string, std::vector<Lv2Port>> virtualParameters;
+    std::unordered_map<std::string, std::list<Lv2Port>> virtualParameters;
 
     // constructor, initializes connection to mod-host and sets `ok` to true if successful
     // NOTE if custom IPC is used, connector takes ownership of the pointer
@@ -1038,6 +1038,9 @@ public:
     // advanced plugin bundle management
 
    #ifdef MOD_CONNECTOR_SERIALIZED_LV2_DATA
+    // add a virtual param based on serialized data
+    void addVirtualParamFromSerializedData(const char* uri, const nlohmann::json& j);
+
     // add a plugin to the lv2 world based on serialized data
     void addPluginFromSerializedData(const nlohmann::json& j);
 

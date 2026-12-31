@@ -4913,6 +4913,43 @@ void HostConnector::setBlockProperty(const uint8_t row,
 
     setBlockProperty(row, block, propIndex, value);
 }
+
+// --------------------------------------------------------------------------------------------------------------------
+
+#ifdef MOD_CONNECTOR_SERIALIZED_LV2_DATA
+void HostConnector::addVirtualParamFromSerializedData(const char* const uri, const nlohmann::json& j)
+{
+    mod_log_debug("addVirtualParamFromSerializedData(%s, ...)", uri);
+
+    std::vector<Lv2ScalePoint> scalePoints;
+    const nlohmann::json& jscalePoints = j["scalePoints"];
+    if (jscalePoints.is_array())
+    {
+        for (const nlohmann::json& jscalePoint : jscalePoints)
+            scalePoints.push_back({
+                .label = jscalePoint["label"].get<std::string>(),
+                .value = jscalePoint["value"].get<float>(),
+            });
+    }
+
+    Lv2Port port = {
+        .symbol = j["symbol"].get<std::string>(),
+        .name = j["name"].get<std::string>(),
+        .shortname = j["shortname"].get<std::string>(),
+        .flags = j["flags"].get<uint32_t>(),
+        .designation = j["designation"].get<uint32_t>(),
+        .def = j["def"].get<float>(),
+        .min = j["min"].get<float>(),
+        .max = j["max"].get<float>(),
+        .unit = j["unit"].get<std::string>(),
+        .scalePoints = scalePoints,
+    };
+
+    std::list<Lv2Port>& vparams = virtualParameters[uri];
+    vparams.emplace_back(std::move(port));
+}
+#endif
+
 // --------------------------------------------------------------------------------------------------------------------
 
 #ifdef MOD_CONNECTOR_SERIALIZED_LV2_DATA
@@ -7710,7 +7747,7 @@ void HostConnector::initBlock(HostConnector::Block& blockdata,
     };
 
     try {
-        const std::vector<Lv2Port>& ports = virtualParameters.at(blockdata.uri);
+        const std::list<Lv2Port>& ports = virtualParameters.at(blockdata.uri);
         assert(! ports.empty());
 
         for (const Lv2Port& port : ports)

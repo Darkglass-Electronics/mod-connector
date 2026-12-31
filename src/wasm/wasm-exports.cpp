@@ -962,6 +962,26 @@ bool addPluginFromSerializedData(const char* data)
 // --------------------------------------------------------------------------------------------------------------------
 
 __attribute__((used))
+bool addVirtualParamFromSerializedData(const char* uri, const char* data)
+{
+    assert_return(conn != nullptr, false);
+
+    try {
+        conn->addVirtualParamFromSerializedData(uri, nlohmann::json::parse(data));
+    } catch (const std::exception& e) {
+        mod_log_warn("failed to serialize virtual param data: %s", e.what());
+        return false;
+    } catch (...) {
+        mod_log_warn("failed to serialize virtual param data: unknown exception");
+        return false;
+    }
+
+    return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+__attribute__((used))
 void removePlugin(const char* const uri)
 {
     conn->removePlugin(uri);
