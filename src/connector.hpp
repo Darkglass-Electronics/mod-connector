@@ -289,6 +289,15 @@ struct HostConnector : Host::Callback {
         CLASS_ONLY_MOVE_INIT_NO_COPY(Property)
     };
 
+    struct BlockData {
+        bool enabled = true;
+        std::string uri;
+        std::string quickpotSymbol;
+        std::string name;
+        std::unordered_map<std::string, float> parameters;
+        std::unordered_map<std::string, std::string> properties;
+    };
+
     struct Block {
         bool enabled;
         std::string quickpotSymbol;
@@ -463,19 +472,6 @@ protected:
 
     // first time booting up
     bool _firstboot = true;
-
-    // copied block state, used for pasting
-    struct BlockClipboard {
-        std::string uri;
-        std::string name;
-        std::string quickpotSymbol;
-        bool enabled = true;
-        uint8_t numSideInputs = 0;
-        uint8_t numSideOutputs = 0;
-        std::vector<std::pair<std::string, float>> parameters;
-        std::vector<std::pair<std::string, std::string>> properties;
-    };
-    std::optional<BlockClipboard> _clipboard;
 
 public:
     // read-only lv2 world for getting information about plugins
@@ -701,7 +697,7 @@ public:
     bool replaceBlock(uint8_t row,
                       uint8_t block,
                       const char* uri,
-                      bool clearBindingsForReplacementBlock = true, 
+                      bool clearBindingsForReplacementBlock = true,
                       bool keepCurrentData = false);
 
     // replace a block with another lv2 plugin that matches current one (referenced by its URI)
@@ -717,27 +713,17 @@ public:
     // this is done by saving an lv2 preset of the plugin inside the block
     bool saveBlockStateAsDefault(uint8_t row, uint8_t block);
 
-    // copy a block's current state (plugin, parameters, properties and quickpot) into the internal clipboard
+    // copy a block's current state (plugin, parameters, properties and quickpot) into a supplied block data
     // returning false means the block is empty and nothing was copied
-    bool copyBlock(uint8_t row, uint8_t block);
+    bool copyBlock(uint8_t row, uint8_t block, BlockData& blockdata);
 
     // whether the copied block can be pasted into a specific position
     // NOTE only empty positions are allowed unless replaceExisting is true
-    bool canPasteBlock(uint8_t row, uint8_t block, bool replaceExisting = false) const;
+    bool canPasteBlock(uint8_t row, uint8_t block, const BlockData& blockdata, bool replaceExisting = false) const;
 
     // paste the copied block into a specific position, the clipboard is kept
     // returning false means the block was unchanged
-    bool pasteBlock(uint8_t row, uint8_t block, bool replaceExisting = false);
-
-    // whether there is a copied block in the clipboard
-    bool hasCopiedBlock() const noexcept { return _clipboard.has_value(); }
-
-    // name and URI of the copied block, empty if there is none
-    const std::string& getCopiedBlockName() const;
-    const std::string& getCopiedBlockURI() const;
-
-    // clear the copied block from the clipboard
-    void clearCopiedBlock() noexcept { _clipboard.reset(); }
+    bool pasteBlock(uint8_t row, uint8_t block, const BlockData& blockdata, bool replaceExisting = false);
 
     // convenience calls for single-chain builds
    #if NUM_BLOCK_CHAIN_ROWS == 1
@@ -1106,11 +1092,9 @@ private:
     bool replaceBlockInternal(uint8_t row,
                               uint8_t block,
                               const char* uri,
-                              bool clearBindingsForReplacementBlock,
-                              bool keepCurrentData,
-                              const BlockClipboard* pasteData);
-
-    void applyBlockClipboard(Block& blockdata, const BlockClipboard& clip) const;
+                              bool clearBindingsForReplacementBlock = true,
+                              bool keepCurrentData = false,
+                              const std::optional<BlockData>& blockdataSrc = {});
 
     void hostConnectChainEndpointsAction(uint8_t row, bool connect);
     void hostConnectChainInputAction(uint8_t row, uint8_t block, bool connect);
@@ -1170,6 +1154,8 @@ private:
                    uint8_t numSideInputs,
                    uint8_t numSideOutputs) const;
 
+    static void applyBlockData(Block& blockdata, const BlockData& blockdataSrc);
+
     static void resetBlock(Block& blockdata);
 
     void resetPreset(Preset& preset);
@@ -1186,6 +1172,7 @@ private:
 
 using HostBindings = HostConnector::Bindings;
 using HostBlock = HostConnector::Block;
+using HostBlockData = HostConnector::BlockData;
 using HostParameter = HostConnector::Parameter;
 using HostParameterBinding = HostConnector::ParameterBinding;
 using HostProperty = HostConnector::Property;

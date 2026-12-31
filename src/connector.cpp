@@ -256,6 +256,11 @@ static bool isNullBlock(const HostConnector::Block& blockdata)
     return isNullURI(blockdata.uri);
 }
 
+static bool isNullBlock(const HostConnector::BlockData& blockdata)
+{
+    return isNullURI(blockdata.uri);
+}
+
 // --------------------------------------------------------------------------------------------------------------------
 
 static constexpr const char* SceneMode2Str(const HostSceneMode sceneMode)
@@ -1759,13 +1764,13 @@ bool HostConnector::reorderBlock(const uint8_t row, const uint8_t orig, const ui
 
 // --------------------------------------------------------------------------------------------------------------------
 
-bool HostConnector::replaceBlock(const uint8_t row, 
-                                 const uint8_t block, 
-                                 const char* const uri, 
-                                 const bool clearBindingsForReplacementBlock, 
+bool HostConnector::replaceBlock(const uint8_t row,
+                                 const uint8_t block,
+                                 const char* const uri,
+                                 const bool clearBindingsForReplacementBlock,
                                  const bool keepCurrentData)
 {
-    return replaceBlockInternal(row, block, uri, clearBindingsForReplacementBlock, keepCurrentData, nullptr);
+    return replaceBlockInternal(row, block, uri, clearBindingsForReplacementBlock, keepCurrentData, {});
 }
 
 bool HostConnector::replaceBlockInternal(const uint8_t row,
@@ -1773,13 +1778,13 @@ bool HostConnector::replaceBlockInternal(const uint8_t row,
                                          const char* const uri,
                                          const bool clearBindingsForReplacementBlock,
                                          const bool keepCurrentData,
-                                         const BlockClipboard* const pasteData)
+                                         const std::optional<BlockData>& blockdataSrc)
 {
     mod_log_debug("replaceBlock(%u, %u, \"%s\")", row, block, uri);
     assert(row < NUM_BLOCK_CHAIN_ROWS);
     assert(block < NUM_BLOCKS_PER_PRESET);
 
-    assert(!(keepCurrentData && pasteData != nullptr));
+    assert(!(keepCurrentData && blockdataSrc.has_value()));
 
     ChainRow& chaindata(_current.chains[row]);
     assert_return(!chaindata.capture[0].empty(), false);
@@ -1958,11 +1963,11 @@ bool HostConnector::replaceBlockInternal(const uint8_t row,
             {
                 initBlock(blockdata, plugin, numInputs, numOutputs, numSideInputs, numSideOutputs);
 
-                if (pasteData != nullptr)
-                    applyBlockClipboard(blockdata, *pasteData);
+                if (blockdataSrc.has_value())
+                    applyBlockData(blockdata, blockdataSrc.value());
             }
 
-            if (keepCurrentData || pasteData != nullptr)
+            if (keepCurrentData || blockdataSrc.has_value())
             {
                 if (!blockdata.enabled)
                     _host.bypass(hbp.id, true);
@@ -2349,41 +2354,38 @@ bool HostConnector::saveBlockStateAsDefault(const uint8_t row, const uint8_t blo
 
 // --------------------------------------------------------------------------------------------------------------------
 
-bool HostConnector::copyBlock(const uint8_t row, const uint8_t block)
+bool HostConnector::copyBlock(const uint8_t row, const uint8_t block, BlockData& blockdata)
 {
-    mod_log_debug("copyBlock(%u, %u)", row, block);
+    mod_log_debug("copyBlock(%u, %u, ...)", row, block);
     assert(row < NUM_BLOCK_CHAIN_ROWS);
     assert(block < NUM_BLOCKS_PER_PRESET);
 
-    const Block& blockdata(_current.chains[row].blocks[block]);
-    assert_return(!isNullBlock(blockdata), false);
+    const Block& blockdataSrc(_current.chains[row].blocks[block]);
+    assert_return(!isNullBlock(blockdataSrc), false);
 
-    BlockClipboard& clip = _clipboard.emplace();
-    clip.uri = blockdata.uri;
-    clip.name = blockdata.meta.name;
-    clip.quickpotSymbol = blockdata.quickpotSymbol;
-    clip.enabled = blockdata.meta.enable.changesNotSavedToPreset ? true : blockdata.enabled;
-    clip.numSideInputs = blockdata.meta.numSideInputs;
-    clip.numSideOutputs = blockdata.meta.numSideOutputs;
+    blockdata.uri = blockdataSrc.uri;
+    blockdata.name = blockdataSrc.meta.name;
+    blockdata.quickpotSymbol = blockdataSrc.quickpotSymbol;
+    blockdata.enabled = blockdataSrc.meta.enable.changesNotSavedToPreset ? true : blockdataSrc.enabled;
 
-    for (const Parameter& paramdata : blockdata.parameters)
+    for (const Parameter& paramdata : blockdataSrc.parameters)
     {
         if (isNullURI(paramdata.symbol))
             break;
         if (! shouldSaveParameterToPreset(paramdata.meta.flags))
             continue;
 
-        clip.parameters.emplace_back(paramdata.symbol, paramdata.value);
+        blockdata.parameters[paramdata.symbol] = paramdata.value;
     }
 
-    for (const Property& propdata : blockdata.properties)
+    for (const Property& propdata : blockdataSrc.properties)
     {
         if (isNullURI(propdata.uri))
             break;
         if (! shouldSavePropertyToPreset(propdata.meta.flags))
             continue;
 
-        clip.properties.emplace_back(propdata.uri, propdata.value);
+        blockdata.properties[propdata.uri] = propdata.value;
     }
 
     return true;
@@ -2391,27 +2393,16 @@ bool HostConnector::copyBlock(const uint8_t row, const uint8_t block)
 
 // --------------------------------------------------------------------------------------------------------------------
 
-const std::string& HostConnector::getCopiedBlockName() const
+bool HostConnector::canPasteBlock(const uint8_t row,
+                                  const uint8_t block,
+                                  const BlockData& blockdata,
+                                  const bool replaceExisting) const
 {
-    static const std::string empty;
-    return _clipboard ? _clipboard->name : empty;
-}
+    mod_log_debug("canPasteBlock(%u, %u, ..., %s)", row, block, bool2str(replaceExisting));
+    assert(row < NUM_BLOCK_CHAIN_ROWS);
+    assert(block < NUM_BLOCKS_PER_PRESET);
 
-// --------------------------------------------------------------------------------------------------------------------
-
-const std::string& HostConnector::getCopiedBlockURI() const
-{
-    static const std::string empty;
-    return _clipboard ? _clipboard->uri : empty;
-}
-
-// --------------------------------------------------------------------------------------------------------------------
-
-bool HostConnector::canPasteBlock(const uint8_t row, const uint8_t block, const bool replaceExisting) const
-{
-    if (! _clipboard)
-        return false;
-    if (row >= NUM_BLOCK_CHAIN_ROWS || block >= NUM_BLOCKS_PER_PRESET)
+    if (isNullBlock(blockdata))
         return false;
     if (! replaceExisting && ! isNullBlock(_current.chains[row].blocks[block]))
         return false;
@@ -2419,12 +2410,23 @@ bool HostConnector::canPasteBlock(const uint8_t row, const uint8_t block, const 
         return false;
 
     // NOTE plugin might have been removed since copying
-    if (lv2world.getPluginByURI(_clipboard->uri.c_str()) == nullptr)
+    std::shared_ptr<const Lv2Plugin> plugin = lv2world.getPluginByURI(blockdata.uri.c_str());
+    if (plugin == nullptr)
         return false;
 
-    if (_clipboard->numSideInputs != 0 && (row != 0 || ! canAddSidechainInput(row, block)))
+    uint8_t numInputs, numOutputs, numSideInputs, numSideOutputs;
+    if (!getSupportedPluginIO(plugin, numInputs, numOutputs, numSideInputs, numSideOutputs))
+    {
+        mod_log_warn("canPasteBlock(%u, %u, ..., %s): unsupported IO, rejected",
+                     row,
+                     block,
+                     bool2str(replaceExisting));
         return false;
-    if (_clipboard->numSideOutputs != 0 && (row != 0 || ! canAddSidechainOutput(row, block)))
+    }
+
+    if (numSideInputs != 0 && (row != 0 || ! canAddSidechainInput(row, block)))
+        return false;
+    if (numSideOutputs != 0 && (row != 0 || ! canAddSidechainOutput(row, block)))
         return false;
 
     return true;
@@ -2432,71 +2434,29 @@ bool HostConnector::canPasteBlock(const uint8_t row, const uint8_t block, const 
 
 // --------------------------------------------------------------------------------------------------------------------
 
-bool HostConnector::pasteBlock(const uint8_t row, const uint8_t block, const bool replaceExisting)
+bool HostConnector::pasteBlock(const uint8_t row,
+                               const uint8_t block,
+                               const BlockData& blockdata,
+                               const bool replaceExisting)
 {
-    mod_log_debug("pasteBlock(%u, %u, %s)", row, block, bool2str(replaceExisting));
+    mod_log_debug("pasteBlock(%u, %u, ..., %s)", row, block, bool2str(replaceExisting));
+    assert(row < NUM_BLOCK_CHAIN_ROWS);
+    assert(block < NUM_BLOCKS_PER_PRESET);
 
-    if (! canPasteBlock(row, block, replaceExisting))
+    if (! canPasteBlock(row, block, blockdata, replaceExisting))
     {
-        mod_log_warn("pasteBlock(%u, %u, %s) - cannot paste here, rejected", row, block, bool2str(replaceExisting));
+        mod_log_warn("pasteBlock(%u, %u, ..., %s) - cannot paste here, rejected",
+                     row,
+                     block,
+                     bool2str(replaceExisting));
         return false;
     }
 
     // NOTE replacing a block with the same URI clears it, so clear it first
-    if (_current.chains[row].blocks[block].uri == _clipboard->uri &&
-        ! replaceBlockInternal(row, block, nullptr, true, false, nullptr))
+    if (_current.chains[row].blocks[block].uri == blockdata.uri && ! replaceBlockInternal(row, block, nullptr))
         return false;
 
-    return replaceBlockInternal(row, block, _clipboard->uri.c_str(), true, false, &_clipboard.value());
-}
-
-// --------------------------------------------------------------------------------------------------------------------
-
-void HostConnector::applyBlockClipboard(Block& blockdata, const BlockClipboard& clip) const
-{
-    blockdata.enabled = clip.enabled;
-    blockdata.scenes.enableValues.fill(clip.enabled);
-    blockdata.scenes.lastSavedEnableValues.fill(clip.enabled);
-
-    if (! clip.quickpotSymbol.empty())
-    {
-        const auto it = blockdata.parameterSymbolToIndexMap.find(clip.quickpotSymbol);
-
-        if (it != blockdata.parameterSymbolToIndexMap.end() &&
-            (blockdata.parameters[it->second].meta.flags & Lv2ParameterNotAllowedInQuickPot) == 0)
-        {
-            blockdata.quickpotSymbol = clip.quickpotSymbol;
-            blockdata.meta.quickpotIndex = it->second;
-        }
-    }
-
-    for (const auto& [symbol, value] : clip.parameters)
-    {
-        const auto it = blockdata.parameterSymbolToIndexMap.find(symbol);
-        if (it == blockdata.parameterSymbolToIndexMap.end())
-            continue;
-
-        Parameter& paramdata = blockdata.parameters[it->second];
-        if ((paramdata.meta.flags & Lv2ParameterNotAllowedToChange) != 0)
-            continue;
-
-        paramdata.value = std::clamp(value, paramdata.meta.min, paramdata.meta.max);
-        paramdata.scenes.values.fill(paramdata.value);
-        paramdata.scenes.lastSavedValues.fill(paramdata.value);
-    }
-
-    for (const auto& [uri, value] : clip.properties)
-    {
-        const auto it = blockdata.propertyURIToIndexMap.find(uri);
-        if (it == blockdata.propertyURIToIndexMap.end())
-            continue;
-
-        Property& propdata = blockdata.properties[it->second];
-        if ((propdata.meta.flags & Lv2PropertyNotAllowedToChange) != 0)
-            continue;
-
-        propdata.value = value;
-    }
+    return replaceBlockInternal(row, block, blockdata.uri.c_str(), true, false, blockdata);
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -7642,6 +7602,55 @@ void HostConnector::initBlock(HostConnector::Block& blockdata,
             break;
         paramdata.scenes.values.fill(paramdata.value);
         paramdata.scenes.lastSavedValues.fill(paramdata.value);
+    }
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+
+void HostConnector::applyBlockData(Block& blockdata, const BlockData& blockdataSrc)
+{
+    blockdata.enabled = blockdataSrc.enabled;
+    blockdata.scenes.enableValues.fill(blockdataSrc.enabled);
+    blockdata.scenes.lastSavedEnableValues.fill(blockdataSrc.enabled);
+
+    if (! blockdataSrc.quickpotSymbol.empty())
+    {
+        const auto it = blockdata.parameterSymbolToIndexMap.find(blockdataSrc.quickpotSymbol);
+
+        if (it != blockdata.parameterSymbolToIndexMap.end() &&
+            (blockdata.parameters[it->second].meta.flags & Lv2ParameterNotAllowedInQuickPot) == 0)
+        {
+            blockdata.quickpotSymbol = blockdataSrc.quickpotSymbol;
+            blockdata.meta.quickpotIndex = it->second;
+        }
+    }
+
+    for (const auto& [symbol, value] : blockdataSrc.parameters)
+    {
+        const auto it = blockdata.parameterSymbolToIndexMap.find(symbol);
+        if (it == blockdata.parameterSymbolToIndexMap.end())
+            continue;
+
+        Parameter& paramdata = blockdata.parameters[it->second];
+        if ((paramdata.meta.flags & Lv2ParameterNotAllowedToChange) != 0)
+            continue;
+
+        paramdata.value = std::clamp(value, paramdata.meta.min, paramdata.meta.max);
+        paramdata.scenes.values.fill(paramdata.value);
+        paramdata.scenes.lastSavedValues.fill(paramdata.value);
+    }
+
+    for (const auto& [uri, value] : blockdataSrc.properties)
+    {
+        const auto it = blockdata.propertyURIToIndexMap.find(uri);
+        if (it == blockdata.propertyURIToIndexMap.end())
+            continue;
+
+        Property& propdata = blockdata.properties[it->second];
+        if ((propdata.meta.flags & Lv2PropertyNotAllowedToChange) != 0)
+            continue;
+
+        propdata.value = value;
     }
 }
 
