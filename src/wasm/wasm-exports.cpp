@@ -103,7 +103,7 @@ private:
             j["cpuLoad"] = data.cpuMonitor.cpuLoad;
             break;
         case HostCallbackData::kLog:
-            j["type"] = data.log.type;
+            j["ctype"] = data.log.type;
             j["msg"] = data.log.msg;
             break;
         case HostCallbackData::kParameterSet:
@@ -124,7 +124,7 @@ private:
             j["row"] = data.patchSet.row;
             j["block"] = data.patchSet.block;
             j["key"] = data.patchSet.key;
-            j["type"] = data.patchSet.type;
+            j["ctype"] = data.patchSet.type;
             j["data"] = HostPatchDataJSON(data.patchSet.type, data.patchSet.data);
             break;
         case HostCallbackData::kToolParameterSet:
@@ -135,7 +135,7 @@ private:
         case HostCallbackData::kToolPatchSet:
             j["index"] = data.toolPatchSet.index;
             j["key"] = data.toolPatchSet.key;
-            j["type"] = data.toolPatchSet.type;
+            j["ctype"] = data.toolPatchSet.type;
             j["data"] = HostPatchDataJSON(data.toolPatchSet.type, data.toolPatchSet.data);
             break;
         case HostCallbackData::kMidiControlChange:
